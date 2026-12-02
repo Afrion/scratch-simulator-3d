@@ -44,6 +44,26 @@
   и обновляет строку **только если новый результат лучше**. Повторные отправки
   безопасны: ухудшить рекорд нельзя.
 
+## Как проверить, что база отвечает
+
+Схема в репозитории саму базу не меняет: её надо перезалить в SQL Editor (в **новое**
+окно — из History подставляется старый текст). После этого достаточно двух запросов:
+
+```bash
+curl -s -X POST "$URL/rest/v1/rpc/scores_top" \
+  -H "apikey: $ANON" -H "Authorization: Bearer $ANON" \
+  -H 'Content-Type: application/json' -d '{"p_limit":5}'
+
+curl -s -X POST "$URL/rest/v1/rpc/scores_submit" \
+  -H "apikey: $ANON" -H "Authorization: Bearer $ANON" \
+  -H 'Content-Type: application/json' -d '{"p_player":"ТЕСТ","p_score":1000,"p_seconds":90}'
+```
+
+`scores_top` отвечает `200`, а запись — строкой игрока с рангом. Если в ответе
+`400` с `invalid regular expression` или `column reference "score" is ambiguous`,
+в базе висит старая версия функции: перезалить `schema.sql` ещё раз и посмотреть тело
+через `select prosrc from pg_proc where proname = 'scores_submit';`.
+
 ## Правдоподобность, а не античит
 
 Аккаунтов в игре нет, ключ в браузере публичный, поэтому схема отсекает мусор и

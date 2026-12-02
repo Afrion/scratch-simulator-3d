@@ -67,11 +67,14 @@ declare
   rec public.scores%rowtype;
   v_rank bigint;
 begin
-  -- имя: 2..20 знаков, буквы/цифры/пробел/точка/дефис/подчёркивание
+  -- имя: 2..20 знаков, буквы/цифры/пробел/точка/дефис/подчёркивание.
+  -- Класс — POSIX ARE: [:alpha:] / [:digit:] (в UTF-8 базе это и кириллица).
+  -- \p{L} и \p{N} Postgres НЕ понимает вообще — ни в [...], ни снаружи:
+  -- при выполнении вся функция падает с 2201B «invalid escape \ sequence».
   if char_length(nm) < 2 or char_length(nm) > 20 then
     raise exception 'bad name: length %', char_length(nm);
   end if;
-  if nm !~ '^[\p{L}\p{N} ._-]+$' then
+  if nm !~ '^[[:alpha:][:digit:] ._-]+$' then
     raise exception 'bad name: chars';
   end if;
 
@@ -102,10 +105,13 @@ begin
   returning * into rec;
 
   if rec is null then
-    select * into rec from public.scores where player_key = k;
+    select * into rec from public.scores t where t.player_key = k;
   end if;
 
-  select count(*) + 1 into v_rank from public.scores where score > rec.score;
+  -- ТАБЛИЦУ здесь обязательно квалифицировать: у функции OUT-колонки называются
+  -- player/score/rank, и в plpgsql они же — переменные. Голый `where score > ...`
+  -- даёт 42702 «column reference "score" is ambiguous» и вся заявка падает.
+  select count(*) + 1 into v_rank from public.scores t where t.score > rec.score;
   return query select rec.player, rec.score, v_rank;
 end;
 $$;

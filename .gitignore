@@ -5,6 +5,9 @@ dist/
 # Локальный конфиг (Supabase URL/key для разработки на своей машине)
 config/local.json
 
+# Служебный кэш Supabase CLI
+supabase/.temp/
+
 node_modules/
 *.log
 *.tmp
