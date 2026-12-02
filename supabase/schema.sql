@@ -71,7 +71,7 @@ begin
   if char_length(nm) < 2 or char_length(nm) > 20 then
     raise exception 'bad name: length %', char_length(nm);
   end if;
-  if nm !~ '^[\p{L}\p{N} _\.\-]+$' then
+  if nm !~ '^[\p{L}\p{N} ._-]+$' then
     raise exception 'bad name: chars';
   end if;
 
