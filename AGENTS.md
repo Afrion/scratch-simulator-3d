@@ -5,204 +5,206 @@
 ## Что это за проект
 
 **Scratch Simulator 3D** — браузерная 3D-игра на одной HTML-странице: Three.js + OrbitControls
-подключаются с CDN, звук — Web Audio API. Внешних зависимостей и сборки-фреймворка нет.
-Итоговый артефакт — `index.html` (self-contained, кроме двух CDN-тегов).
+подключаются с CDN, звук — Web Audio API, таблица лидеров — Supabase (REST RPC). Внешних зависимостей и
+сборки-фреймворка нет. Итоговый артефакт — `dist/index.html` (self-contained, кроме двух
+CDN-тегов): собирается из `src/` по `config/default.json` и публикуется Actions в gh-pages.
 
-Исходное ТЗ — `PROJECT.txt` (7 этапов с чек-листами), описание модели — `object.txt`,
-референс для формы и кадрирования — `example.png`.
+Исходное ТЗ — `docs/PROJECT.txt` (7 этапов с чек-листами), описание модели — `docs/object.txt`,
+референс для формы и кадрирования — `docs/example.png`. Быстрый старт и подключение Supabase —
+в `README.md`.
 
 ## Расположение файлов
 
 ```
-index.html          собранный файл; НЕ редактировать вручную — он перезаписывается сборкой
-AGENTS.md           этот файл
-.gitignore          производные артефакты проверки (debug.html, _*.html, *.png) не хранятся
-PROJECT.txt         ТЗ (внимание: обёрнуто в случайные теги <!DOCTYPE html>…<script>, это текст, а не HTML)
-object.txt          анатомическое описание объекта (пропорции, складки, волоски)
-example.png         фото-референс: по нему вымеряна геометрия и по нему сверяют скриншоты
-_build/
-  build.js          сборщик: склейка исходников в index.html (и debug.html с --debug)
-  shell_head.html   HTML + CSS + DOM-оверлей HUD (все id интерфейса объявлены здесь)
-  js1.js            шапка, утилиты, состояние игры S, аудио (Web Audio)
-  js2.js            форма объекта (FORM) и физика (WOB / TEST / канатик / кожа / маятник)
-  js3.js            волосы (buildHair / updateHair / applyHairFx), частицы, сцена/свет/рендерер
-  js4.js            геймплей: чесание, комбо, достижения, случайные события, тонировка
-  js5.js            UI, пауза/restart, ввод (pointer/touch), игровой цикл, boot
-  chkrun.ps1        прогон страницы в headless Chrome с инжектом-проверкой
-  err_inject.js     проверка: ошибки консоли + NaN в геометрии до/после жёсткой физики
-  hair_check_inject.js  проверка волос: количество, посадка, длина, NaN
-  perf_inject.js    стоимость updateHair за кадр, число мешей
-  audio_inject.js   измерение звука чесания: офлайн-рендер голоса трения в
-                    OfflineAudioContext (режимы new / ?old=1 / ?live=1 /
-                    ?denim=1 — сравнение кожи и денима в одном заголовке / ?hot=1)
-  clips_inject.js   целостность вшитого звука (ИГОРЬ, МЕКСИКАНЕЦ, ЮВЕЛИР): побайтовый
-                    djb2-хеш base64-строк сборки против файлов на диске. decodeAudioData
-                    большого файла в headless не успевает завершиться при обычном бюджете
-                    (igor и jew — да, mex — нет), поэтому тесту нужен бюджет 1500000 мс;
-                    хеши при этом честны при любом бюджете
-  audrun.ps1        то же, что chkrun.ps1, но с большим --timeout: офлайн-рендер
-                    звука идёт в РЕАЛЬНОМ времени, виртуальный бюджет ему не помощник
-  rel_inject.js     смоук-тест БОЕВОГО index.html (клик «Начать», немного игры, счётчик ошибок)
-  gold_score_inject.js  правило золотого яичка: гоняет настоящие pointermove по экрану и
-                        сверяет прирост очков с независимым подсчётом по маске доли
-  gold_hud_inject.js    запускает настоящее startEvent('gold') и пишет в заголовок текст
-                        баннера, тоста и статуса (для проверки HUD глазами)
-  interactive_inject.js смоук-тест ВСЕГО интерактива (81 проверка): старт-окно и фаза, таймер
-                        первого события, комбо x2/x3/x5 по fastTime, тосты и достижения,
-                        ШЕСТЬ событий (текст баннера, множитель, длительность, отсутствие тоста
-                        справа), холод (в т. ч. крепнущий минус), золото (правило доли),
-                        пасхалка «Сверхзуд» (пять тычков), пауза, рестарт (сброс всех новых
-                        полей, в т. ч. `S.maraca`, `S.gem`, `S.iceBurn`). Двигает
-                        палец настоящими pointermove/pointerdown и зовёт настоящие
-                        startEvent/addScore/restartGame
-  events_inject.js      127 проверок событий и пасхалок: ШАНСЫ (границы `pickEvent` 0.10/0.15/
-                        0.50/0.70/0.99 + частотный тест на 20000 бросков с допуском 4σ, сумма
-                        ровно 100 %), короткие тексты баннеров (3–5 слов) и их редкостные рамки
-                        (`rar1..rar4`, конфетти от рамки у `rar4`), множители (mex x50, igor x200,
-                        gold x15, ice −1..−12, quake x10, jew x500), длительности 10/12 с,
-                        отсутствие «тишины», джинса/сомбреро/сальса/маракасы, роспись яичек
-                        (атрибуты aPaint/aPaintM и шейдерный патч), «бриллиант» (отдельный слой,
-                        атрибуты aGem/aGemId, флаги шейдера, волосы ПОД камнем), волосы ПОД джинсой,
-                        минус очки при льде + крепнущий минус (`iceBurn`) и его предел, все 7
-                        достижений, «Сверхзуд», сон/пробуждение, кодовое слово,
-                        перегрев, «левша», рестарт. Тосты читаются СИНХРОННЫМ сканом #toasts
-                        (MutationObserver в headless внутри одного таска не отрабатывает)
-  jewel_inject.js       «Ювелир» на ЖИВОМ цикле (13 проверок): настоящий startEvent('jew'),
-                        7 с requestAnimationFrame, и дальше — слой виден и непрозрачен, атрибуты
-                        огранки единичные, граней 150..4000, шейдер собран (подмена нормали +
-                        Френель + вспышка + униформы), волосы при полном камне спрятаны, рамка
-                        баннера rar4 и с неё осыпалось конфетти. Полное покрытие ставится руками
-                        (живой цикл headless не догоняет лерп), всё остальное — само
-  quake_inject.js       физика «землетрясения»: гоняет wobStep при S.quake=1 шесть секунд и
-                        пишет размах долек в мм, пределы (T_LIM/NET_LIM/BODY_LIM), NaN, габарит
-  serve.js              статический сервер (`node _build/serve.js 8731`): нужен, чтобы открыть
-                        игру в ЖИВОМ браузере — только там честно крутится requestAnimationFrame
-  release_inject.js скриншотный инжект для релизной сборки (без __DBG)
-  shot.ps1          скриншот debug-сборки (сам её пересобирает)
-  shotgc.ps1        скриншот с событием: gold | gold0 | ice | igor | mex | quake | jew | none
-  shotany.ps1       скриншот произвольного html с произвольным инжектом
-                    (5-й параметр — 'on'/'off', подставляется в инжект как __GT__)
-  shot_inject.js    ставит камеру в __POS__ (инжект по умолчанию для shot.ps1)
-  gc_inject.js      запускает игру, включает событие, ставит камеру
-                    (gold / gold0 / ice / igor / mex / quake / jew / none; «землетрясение»
-                    доснимает кадры в сильный взмах долек, а не в прохождении нуля; «jew»
-                    сам поднимает слой и вызывает `updateHair`, потому что в headless
-                    игровой цикл почти не крутится)
-  zoomcrop.ps1      кроп с увеличением — прочитать мелкий текст на скриншоте
-  mont2x2.ps1       4 скриншота в одну сетку 2×2 для быстрой оценки
+README.md             как играть, как собрать, как подключить Supabase
+AGENTS.md             этот файл
+.gitignore            dist/ и config/local.json не хранятся
+.gitattributes        LF везде, бинарники помечены
+config/default.json   ВСЕ настройки игры одним JSON (meta, build.cdn, build.audio,
+                      runtime.bestKey, runtime.player, runtime.leaderboard,
+                      runtime.debug.cheatPanel) — читается сборщиком
+config/local.json     необязательный оверрайд (в .gitignore): свои ключи Supabase;
+                      образец — config/local.example.json (пустые url/anonKey)
+src/shell_head.html   <head> + DOM-оверлей: HUD, #who, #cornerBar (ПОМОЩЬ/РЕКОРДЫ/
+                      ЗВУК), старт-экран с полем имени, #helpScreen, #lbScreen, пауза,
+                      чит-панель. Все id интерфейса объявлены здесь
+src/hud.css           стили интерфейса, вставляются в <style> маркером __HUD_CSS__
+src/js/js1_core.js    шапка, утилиты, чтение конфига (CFG/cfgGet), состояние S, аудио
+src/js/js2_body.js    форма объекта (FORM) и физика (WOB / TEST / канатик / кожа / маятник)
+src/js/js3_scene.js   волосы (buildHair / updateHair / applyHairFx), частицы, сцена
+src/js/js4_game.js    геймплей: чесание, очки (addScore), комбо, достижения, события
+src/js/js5_loop.js    UI, пауза/restart, ввод (pointer/touch), игровой цикл, boot
+src/js/js6_meta.js    имя игрока (кука + localStorage), панели ПОМОЩЬ/РЕКОРДЫ,
+                      сетевой слой таблицы лидеров; ЗАКРЫВАЕТ общий IIFE
+audio/igor-8.m4a      встроенные голоса: Игорь, Мексиканец, Ювелир (вшиваются base64)
+audio/mexican.m4a
+audio/sasha-you-are-a-jeweler.m4a
+supabase/schema.sql   таблица scores + RLS + RPC scores_top / scores_submit
+supabase/README.md    подключение и устройство таблицы лидеров
+tools/build.js        сборщик: конфиг → __CFG_JSON__, склейка src/js, CSS, CDN,
+                      звук → base64, хуки из debug_hooks.js → dist/index.html
+tools/debug_hooks.js  window.__DBG / window.__GS — только в debug-сборке
+tools/check.js        переносимый прогон инжекта в headless Chrome (тот же в Actions);
+                      страницу подаёт по http://127.0.0.1, чтобы куки работали
+tools/serve.js        статический сервер (`node tools/serve.js 8731 [debug]`) — живой
+                      браузер, где честно крутится requestAnimationFrame
+tools/checks/err_inject.js        ошибки консоли + NaN в геометрии до/после жёсткой физики
+tools/checks/hair_check_inject.js волосы: количество, посадка, длина, NaN, стоимость сборки
+tools/checks/perf_inject.js       стоимость updateHair за кадр, число мешей
+tools/checks/audio_inject.js      офлайн-рендер голоса трения (режимы ?old=1 ?live=1
+                                  ?denim=1 ?hot=1)
+tools/checks/clips_inject.js      целостность вшитого звука: djb2 base64 из сборки против
+                                  файлов на диске (нужен бюджет 1500000 мс)
+tools/checks/rel_inject.js        смоук БОЕВОЙ сборки (клик «Начать», игра, счётчик ошибок)
+tools/checks/gold_score_inject.js правило золотого яичка: pointermove + независимый подсчёт
+tools/checks/gold_hud_inject.js   текст баннера/тоста/статуса «золота» для проверки глазами
+tools/checks/interactive_inject.js смоук ВСЕГО интерактива (81 проверка, ok=80/81 — одна skip)
+tools/checks/events_inject.js     127 проверок событий, шансов, баннеров, достижений, пасхалок
+tools/checks/jewel_inject.js      «Ювелир» на живом цикле (13 проверок)
+tools/checks/quake_inject.js      физика «землетрясения»: размах долек и пределы
+tools/checks/meta_inject.js       80 проверок имени/куки, панелей ПОМОЩЬ и РЕКОРДЫ и
+                                  разговора с таблицей лидеров (сеть подменена стабом
+                                  window.fetch: важны URL, заголовки, тело и отрисовка)
+tools/checks/shot_inject.js       ставит камеру в __POS__ (по умолчанию для shot.ps1)
+tools/checks/gc_inject.js         запускает игру, включает событие, ставит камеру
+tools/checks/release_inject.js    скриншотный инжект для боевой сборки (без __DBG)
+tools/checks/ui_inject.js         скриншот интерфейса: старт с полем имени, панель
+                                  ПОМОЩЬ, панель РЕКОРДЫ (режим токеном __PANEL__)
+tools/ps1/_common.ps1             общие пути и поиск Chrome ($PSScriptRoot, CHROME_BIN)
+tools/ps1/chkrun.ps1              обёртка над node tools/check.js (быстрый прогон)
+tools/ps1/audrun.ps1              то же с большим --timeout: офлайн-рендер звука идёт в
+                                  РЕАЛЬНОМ времени, виртуальный бюджет ему не помощник
+tools/ps1/shot.ps1                скриншот debug-сборки (сам её пересобирает)
+tools/ps1/shotgc.ps1              скриншот с событием: gold|gold0|ice|igor|mex|quake|jew|none
+tools/ps1/shotany.ps1             скриншот произвольного html с произвольным инжектом
+                                  (5-й параметр __GT__, 6-й 'yes' прячет HUD, 7-й
+                                  __PANEL__ для ui_inject, 8-й размер окна «w,h»)
+tools/ps1/zoomcrop.ps1            кроп с увеличением — прочитать мелкий текст на скриншоте
+tools/ps1/mont2x2.ps1             4 скриншота в сетку 2×2
+docs/PROJECT.txt      ТЗ (7 этапов с чек-листами; обёрнуто случайными тегами — это текст)
+docs/object.txt       анатомическое описание объекта (пропорции, складки, волоски)
+docs/example.png      фото-референс: по нему вымеряна геометрия и сверяют скриншоты
+.github/workflows/ci.yml       сборка + все проверки в headless Chrome
+.github/workflows/release.yml  сборка (секреты Supabase) → dist/ в ветку gh-pages
+dist/                 собранный артефакт: index.html, debug.html, _chk_*.html, скриншоты
 ```
 
-Всё, чего нет в этом списке, в `_build` — временный мусор (скриншоты, дампы DOM, старые
-бэкапы исходников). Он удалён; при работе он снова создаётся скриптами и удаляется после проверки.
+`dist/` целиком в `.gitignore`: артефакт производится сборкой и публикуется Actions.
+`dist/debug.html`, `_chk_*.html`, `shot_*.png` — временные, в репозиторий не попадают.
 
 ## Сборка
 
 ```
-node _build/build.js            # → index.html (~962 КБ на диске со всем вшитым звуком;
-                                #   сборщик печатает ЧИСЛО СИМВОЛОВ, а не байт: кириллица
-                                #   в комментариях в UTF-8 идёт по 2 байта)
-node _build/build.js --debug    # → _build/debug.html с window.__DBG и window.__GS
+node tools/build.js            # → dist/index.html (~990 КБ символов со всем вшитым
+                               #   звуком; сборщик печатает ЧИСЛО СИМВОЛОВ, а не байт:
+                               #   кириллица в комментариях в UTF-8 идёт по 2 байта)
+node tools/build.js --debug    # → dist/debug.html с window.__DBG и window.__GS
 ```
 
-Сборка детерминированна: `js1..js5` + `shell_head.html` дают байт-в-байт тот же `index.html`.
-Если после правки исходников `index.html` не пересобран — изменения не видны в игре.
-Последний шаг сборки — **эмбеддинг звука**: `build.js` читает
-`AUDIO = [['IGOR','игорь-8.m4a'], ['MEX','mexican.m4a'], ['JEW','sasha-you-are-a-jeweler.m4a']]`,
-кодирует файлы в base64 и подставляет вместо токенов `__AUDIO_IGOR__` / `__AUDIO_MEX__` /
-`__AUDIO_JEW__` в `CLIP_B64` (js1). Нет файла — пустая строка и предупреждение в логе; звук
-молчит, но игра не падает. Поэтому в репозитории нужны и `index.html`, и все три `.m4a`.
-Внешних ссылок на звук в игре нет и быть не должно.
+Сборка детерминированна: `src/js/js1_core..js6_meta` + `src/shell_head.html` +
+`src/hud.css` дают байт-в-байт тот же `dist/index.html`. Если после правки исходников
+артефакт не пересобран — изменения не видны в игре.
+
+**Конфиг.** `tools/build.js` читает `config/default.json`, поверх накладываются
+переменные окружения `S3D_SUPABASE_URL` / `S3D_SUPABASE_KEY`, поверх — `config/local.json`
+(в `.gitignore`). В страницу уходит ТОЛЬКО `meta` + `runtime` (сборочные пути туда не
+едут), одним токеном `__CFG_JSON__`; игра читает его через `cfgGet('a.b', def)`
+(`js1_core.js`), пустая строка = «не задано». Именно поэтому адрес Supabase — не
+строка в коде, а конфиг: без него `lbConfigured()` возвращает false и сетевых запросов
+нет вовсе. Лог сборки печатает `supabase=on|off` и версию.
+
+**Звук.** Последний шаг — эмбеддинг: список файлов берётся из `build.audio` в конфиге
+(`[{key:'IGOR', file:'audio/igor-8.m4a'}, …]`), файлы кодируются в base64 и подставляются
+вместо токенов `__AUDIO_IGOR__` / `__AUDIO_MEX__` / `__AUDIO_JEW__` в `CLIP_B64`
+(`js1_core.js`). Нет файла — пустая строка и предупреждение в логе; звук молчит, игра не
+падает. Внешних ссылок на звук в игре нет и быть не должно.
+
+**CSS** вставляется маркером `/*__HUD_CSS__*/` в `src/shell_head.html`, **CDN**-теги —
+массивом `build.cdn`. Сборщик падает, если маркеров нет.
 
 ## Как проверять свою работу
 
-Тесты как таковых нет; проверка = сборка + headless-прогоны + скриншот глазами.
-Команды из корня проекта, PowerShell 7 (`pwsh`):
+Тестов как таковых нет; проверка = сборка + headless-прогоны + скриншот глазами.
+Команды из корня проекта (`node tools/check.js …` переносим и работает везде, обёртки
+`.ps1` — под PowerShell 7 или 5.1):
 
 ```
-node _build/build.js
-pwsh _build/chkrun.ps1 debug.html err_inject.js
+node tools/build.js
+node tools/check.js dist/debug.html err_inject.js
 #   ожидается: TITLE: CHK nan_base=0 nan_phys=0 nan_reset=0 hairs=265 || errs=none
-pwsh _build/chkrun.ps1 index.html rel_inject.js
-#   ожидается: TITLE: REL errs=none … canvas=1   (в боевой сборке нет __DBG — это нормально)
-pwsh _build/chkrun.ps1 debug.html hair_check_inject.js
-pwsh _build/chkrun.ps1 debug.html perf_inject.js
-pwsh _build/chkrun.ps1 debug.html gold_score_inject.js
+node tools/check.js dist/index.html rel_inject.js
+#   ожидается: TITLE: REL errs=none score=… canvas=1  (в боевой сборке нет __DBG — это норма)
+node tools/check.js dist/debug.html hair_check_inject.js
+node tools/check.js dist/debug.html perf_inject.js
+node tools/check.js dist/debug.html gold_score_inject.js
 #   ожидается: TITLE: GSC ok=1 eq=1 goldR+… offL+0 offT+0 goldL+… offR+0 free+… frac=0.9… gt=1/0/0/-1/-1 … errs=none
-#   (очки во время «золота» идут только по золотой доле; мимо — ноль; без события — как раньше)
-pwsh _build/chkrun.ps1 debug.html interactive_inject.js 120000
-#   ожидается: TITLE: IX ok=80/81 bad=none T=9 || errs=none
-#   (3-й параметр chkrun.ps1 — --virtual-time-budget в мс, по умолчанию 20000; тесту
-#    интерактива нужно ~120000, иначе он не доходит до последних шагов.
-#    81-я проверка — skip:combo_reset_after_idle: в headless rAF почти не крутится,
-#    это единственный «не ok», он ожидаем и не считается падением.)
-pwsh _build/chkrun.ps1 debug.html events_inject.js 120000
-#   ожидается: TITLE: EV ok=127/127 bad=none T=… clips=-1/-1/-1 ctx=suspended errs=none
-#   (clips=-1 в headless — норма: decodeAudioData не успевает; эти три проверки
-#    самим тестом помечены skip, а звук проверяется clips_inject.js ниже)
-pwsh _build/chkrun.ps1 debug.html jewel_inject.js 30000
-#   ожидается: TITLE: JEW ok=13/13 op=0.5… cut=16/24/0.009 facets=324 badn=0 glow=1 hair=0
-#     conf=34 rar=rar4 frames=4 play=0.10 nan=0 bad=none
-#   (cut = GEM_LAT/GEM_LON/GEM_OFF; facets — число граней огранки по aGemId; conf — сколько
-#    клочков конфетти осыпалось с рамки баннера; `hair=0` — при ПОЛНОМ камне, который в
-#    headless приходится ставить руками: живой цикл за 4 кадра лерп не догоняет)
-pwsh _build/chkrun.ps1 debug.html quake_inject.js
+node tools/check.js dist/debug.html quake_inject.js
 #   ожидается: TITLE: QK lobes=0.20/0.18 mm=5.4/4.8 net=… body=0.35/0.14 … nan=0 errs=none
-#   (доли при «землетрясении» уходят за обычный T_LIM=0.15, но в пределах
-#    T_LIM*(1+1.5·quake); габарит меша и lowY почти не меняются — ничего не
-#    вываливается и не проваливается в пол)
-pwsh _build/audrun.ps1 audio_inject.js         # звук чесания (офлайн-рендер голоса трения)
-#   ожидается: TITLE: AUD NEW idle=0 rms=0.03->0.04 zcr=4800->6100 mod=0.7… low=0.00…
-#     bal=0147963>0026975 cen=4000->5100 grain=1x/0.3…/19->1x/0.4…/37 rel=0.2… pk<0.4 errs=none
-#     grain = сколько срывов в секунду / насколько неровные промежутки / частота модуляции.
-#     Живое трение: irr 0.2..0.7, частота модуляции растёт со скоростью (19 -> 37 Гц),
-#     зёрна медленного хода заметны ухом. Значения скачут от прогона к прогону, потому
-#     что поток срывов каждый раз строится заново.
-#     У старого рецепта irr = 0 (промежутки ровные), модуляция стоит на 13 Гц, а
-#     mod = 0.99 (провалы в тишину) — это машина, а не палец.
-pwsh _build/audrun.ps1 audio_inject.js 200000 120000 debug.html "?old=1"   # сравнение со старым рецептом
-pwsh _build/audrun.ps1 audio_inject.js 30000 40000 debug.html "?live=1"    # голос появляется при чесании и закрывается
-pwsh _build/audrun.ps1 audio_inject.js 120000 240000 debug.html "?denim=1" # кожа vs деним («Игорь»)
-#   ожидается: два замера в одном заголовке: SKIN zcr≈5000→6100 cen≈4100→5000
-#     против DENIM zcr≈7300→8800 cen≈5300→6200, bal смещён в полосы 1.2–4.8 кГц,
-#     low тот же (0.007), громкость +30…50 % (pk держится ниже 0.45). Если DENIM
-#     совпадает с SKIN — значит `rubApply` перестал читать S.denim.
-pwsh _build/audrun.ps1 audio_inject.js 120000 240000 debug.html "?hot=1"   # тон «перегрева» (+20 %)
-pwsh _build/audrun.ps1 clips_inject.js 1500000 200000   # целостность вшитого звука
-#   ожидается: TITLE: CLIPS ok=111 dur=1.07/15.17/6.25 st=ok/ok/ok
-#     ck=18322:1694571666|367586:584265779|151898:805423260 len=24432/490116/202532 … errs=none
-#   (ck — djb2-хеши побайтового содержимого base64 из сборки; они обязаны совпадать
-#    с хешами `игорь-8.m4a`, `mexican.m4a` и `sasha-you-are-a-jeweler.m4a` на диске.
-#    1-й параметр — виртуальный бюджет: при 1500000 мс decodeAudioData успевает
-#    раскодировать ВСЕ три файла (1.07 с, 15.17 с и 6.25 с звука), при 600000 мс mex
-#    не досчитывается до конца (ok=101) — сам факт целостности base64 от этого не меняется)
-pwsh _build/shot.ps1 front            # виды: front|side|back|close|left|top|bottom|under|playA|playB [dist] [inject]
-pwsh _build/shotgc.ps1 gold           # события: gold | gold0 | ice | igor | mex | quake | jew | none "x,y,z,tx,ty,tz" out.png
-pwsh _build/shotany.ps1 index.html release_inject.js "0,0.15,3.0" out.png
+node tools/check.js dist/debug.html jewel_inject.js --budget=30000
+#   ожидается: TITLE: JEW ok=13/13 op=… cut=16/24/0.009 facets=324 badn=0 glow=1 hair=0
+#     conf=34 rar=rar4 frames=… play=0.1… nan=0 bad=none
+node tools/check.js dist/debug.html events_inject.js --budget=120000
+#   ожидается: TITLE: EV ok=127/127 bad=none T=… clips=-1/-1/-1 ctx=suspended errs=none
+#   (clips=-1 в headless — норма: decodeAudioData не успевает; эти проверки самим тестом
+#    помечены skip, а звук проверяется clips_inject.js ниже)
+node tools/check.js dist/debug.html interactive_inject.js --budget=120000
+#   ожидается: TITLE: IX ok=80/81 bad=none T=… || errs=none
+#   (81-я проверка — skip:combo_reset_after_idle: в headless rAF почти не крутится,
+#    это единственный «не ok», он ожидаем и не считается падением)
+node tools/check.js dist/debug.html meta_inject.js --budget=60000
+#   ожидается: TITLE: MTA ok=80/80 bad=none T=2 || errs=none
+#   (имя из куки, чистка имён, отсутствие стены текста на старте, панели ПОМОЩЬ/РЕКОРДЫ,
+#    пауза при открытии панели, RPC таблицы лидеров через стаб window.fetch: URL,
+#    apikey/Authorization, тело, отрисовка строк, «имя не разметка», шлюз нового рекорда)
+node tools/check.js dist/debug.html clips_inject.js --budget=1500000 --timeout=200000
+#   ожидается: TITLE: CLIPS ok=111 dur=1.07/15.17/6.25 st=ok/ok/ok ck=… len=… errs=none
+#   (ck — djb2-хеши base64 из сборки, обязаны совпадать с файлами в audio/; бюджет
+#    1500000 мс нужен, чтобы decodeAudioData досчитал длинный mex)
+pwsh tools/ps1/audrun.ps1 audio_inject.js         # звук чесания (офлайн-рендер трения)
+pwsh tools/ps1/audrun.ps1 audio_inject.js 200000 120000 debug.html "?old=1"   # старый рецепт
+pwsh tools/ps1/audrun.ps1 audio_inject.js 120000 240000 debug.html "?denim=1" # кожа vs деним
+pwsh tools/ps1/shot.ps1 front            # виды: front|side|back|close|left|top|bottom|under|playA|playB [dist] [inject]
+pwsh tools/ps1/shotgc.ps1 gold           # события: gold|gold0|ice|igor|mex|quake|jew|none "x,y,z,tx,ty,tz" out.png
+pwsh tools/ps1/shotany.ps1 dist/index.html release_inject.js "0,0.15,3.0" out.png
+pwsh tools/ps1/shotany.ps1 dist/index.html ui_inject.js "0,0.15,3.0" shot_ui_start.png off no start "1280,800"
+pwsh tools/ps1/shotany.ps1 dist/index.html ui_inject.js "0,0.15,3.0" shot_ui_help.png  off no help  "1280,900"
+pwsh tools/ps1/shotany.ps1 dist/index.html ui_inject.js "0,0.15,3.0" shot_ui_lb.png    off no lb    "1280,800"
+#   интерфейс: старт с полем имени, панель ПОМОЩЬ (прокручивается), панель РЕКОРДЫ;
+#   7-й параметр — режим ui_inject, 8-й — размер окна (панель помощи длинная)
 ```
 
-`chkrun.ps1` читает результат из `<title>` (inject пишет его туда) через `chrome --dump-dom`.
-`debug.html` в репозитории не хранится: `chkrun.ps1` и `shotgc.ps1` соберут его сами
-(`node _build/build.js --debug`), `shot.ps1` пересобирает его всегда.
-Скриншоты: `_build/shot_<view>_<inject>.png`; после просмотра их и временные `_*.html`
-из `_build` нужно удалить — в репозитории они не хранятся.
-Любую правку, влияющую на внешний вид, подтверждать скриншотом, а не только отсутствием ошибок.
+`--budget=…` (в обёртках `.ps1` — 3-й параметр) — `--virtual-time-budget` в мс: тесту
+интерактива и событий нужно ~120000, иначе они не доходят до последних шагов.
+
+`tools/check.js` и обёртки читают результат из `<title>` (инжект пишет его туда) через
+`chrome --dump-dom` и **подают страницу по http://127.0.0.1** со своего мини-сервера:
+на `file://` браузер не хранит куки, а кука с именем игрока — часть игры (`--file`
+возвращает старый режим, `--chrome=path` задаёт Chrome, `--keep` оставляет временный
+html). Путь к Chrome: `CHROME_BIN` → стандартные места; профиль Chrome создаётся свежий
+на каждый прогон, чтобы куки прошлого прогона не подкрашивали этот.
+
+`dist/debug.html` в репозитории не хранится: `tools/check.js` соберёт его сам, если файла нет.
+Артефакты прогонов (`dist/_chk_*.html`, `dist/shot_*.png`, `dist/_any_*.html`,
+`dist/_gc_*.html`) — временные, в `dist/`, в репозиторий не попадают.
+Любую правку, влияющую на внешний вид, подтверждать скриншотом, а не только отсутствием
+ошибок.
 
 ## Правила кода
 
-- `js1..js5` склеиваются в **один** IIFE: `js1.js` открывает `(function () {`, `js5.js` закрывает
-  `})();`. Поэтому `node --check` по отдельным файлам легитимно падает (js1, js5) — валидация
-  только через сборку и `chkrun.ps1`.
-- Порядок файлов задан в `build.js` (массив `files`) и менять его нельзя: переменные верхнего
+- `js1_core..js6_meta` склеиваются в **один** IIFE: `js1_core.js` открывает `(function () {`, `js6_meta.js` закрывает
+  `})();`. Поэтому `node --check` по отдельным файлам легитимно падает (js1_core, js6_meta) — валидация
+  только через сборку и `tools/check.js`.
+- Порядок файлов задан в `tools/build.js` (массив `files`) и менять его нельзя: переменные верхнего
   уровня (`S`, `W`, `FORM`, `CM`, `WOB`, `TEST`, `AU`, `hairData`, …) общие на все файлы.
   Новые глобалы вводить аккуратно — коллизия видна только после склейки.
 - Стиль — ES5: `var`, `function`, без `let`/`const`/стрелок/классов/модулей (Three r128,
   широкая совместимость). Комментарии — на русском, файлы — UTF-8 (сборщик читает их как есть).
 - Three.js: `three@r128` + `examples/js/controls/OrbitControls.js` (глобал `THREE.OrbitControls`),
-  теги вставляет `build.js`. Не переводить на ES-модули и не менять версию CDN без правки API.
-- DOM: все id в `shell_head.html`, доступ через `$('id')`. Правка HUD = правка `shell_head.html`
-  **и** `js5.js` одновременно.
-- Отладочные хуки (`window.__DBG`, `window.__GS`) существуют только в `debug.html`; в
-  `index.html` их быть не должно. `build.js` вставляет их перед `bindInput();` и падает, если
+  теги вставляет `tools/build.js`. Не переводить на ES-модули и не менять версию CDN без правки API.
+- DOM: все id в `src/shell_head.html`, доступ через `$('id')`. Правка HUD = правка `src/shell_head.html`,
+  `src/hud.css` **и** `js5_loop.js`/`js6_meta.js` одновременно.
+- Отладочные хуки (`window.__DBG`, `window.__GS`) существуют только в `dist/debug.html`; в
+  `dist/index.html` их быть не должно. `tools/build.js` вставляет их перед `bindInput();` и падает, если
   эта строка пропала. Через `__DBG` доступны не только меш/сцена/физика, но и игровые функции:
   `scratch(x,y)`, `score(base)`, `ach()`, `pause()/resume()/restart()`, `ui()`,
   `frost(c)`, `goldMask()`, `strokeDbg()` (последняя отдаёт `[lastX, lastY, scratchAccum, scratchCount]`
@@ -234,12 +236,12 @@ pwsh _build/shotany.ps1 index.html release_inject.js "0,0.15,3.0" out.png
   уходит в `applyHairFx` четвёртым аргументом — править надо оба места, иначе волосы останутся
   торчать из-под камня на неполном покрытии.
 - Звук чесания — **непрерывный голос трения** (`pinkBuffer` / `rubVoice` / `rubApply` /
-  `rubStart` / `rubStop` / `rubFrame` в `js1.js`): граф поднимается один раз на сессию
+  `rubStart` / `rubStop` / `rubFrame` в `js1_core.js`): граф поднимается один раз на сессию
   чесания, а каждое движение пальца лишь меняет силу и тембр (`setTargetAtTime`, без
   перезапуска источника). `rubFrame()` из игрового цикла гасит шум через 80 мс после
   остановки пальца и закрывает граф через 600 мс. Возврат к «burst на каждое событие
   мыши» недопустим: это снова «ц-ц-ц» щелчками вместо трения.
-- Голос трения собран по модели «залип и сорвался» (`slipBuffer` в `js1.js`): силу ведёт
+- Голос трения собран по модели «залип и сорвался» (`slipBuffer` в `js1_core.js`): силу ведёт
   поток коротких срывов со случайными промежутками и высотами, в двух слоях (крупные
   ~22/с и мелкие ~48/с; скорость пальца меняет и частоту срывов, и их длительность).
   Низ срезан (highpass 300..520 Гц, кожа не гудит), тело трения 0.86..2.3 кГц, скрип-резонанс
@@ -249,7 +251,8 @@ pwsh _build/shotany.ps1 index.html release_inject.js "0,0.15,3.0" out.png
   `low` (доля низа), `bal`/`cen` (баланс полос и светлота) в `audio_inject.js` ловят и то,
   и другое.
 - Частицы: не больше `P_MAX = 100`. UI обновляется раз в 100 мс, FPS-счётчик раз в 500 мс.
-- Рекорд хранится в `localStorage['scratch3d_best']`.
+- Рекорд хранится в `localStorage[CFG.runtime.bestKey]` (`scratch3d_best` по умолчанию,
+  ключ читается через `cfgGet('bestKey', …)`); при побитом рекорде ещё и уходит в базу (`lbRecord`).
 - Достижения (`js4.checkAchievements`, семь): a1 «Разогрев» = 500 очков, a2 «Мастер зуда» = 2500,
   a3 «В ударе» = держать множитель x5 три секунды подряд (таймер `S.x5time` ведёт `updateEvents`,
   а не сам комбо), a4 «Железные пальцы» = 600 с чесания, a5 «Золотые руки» = 1000 очков, набранных
@@ -271,7 +274,7 @@ pwsh _build/shotany.ps1 index.html release_inject.js "0,0.15,3.0" out.png
   `quake_text`/`jew_text`.
   Редкость события (`rar` в `EVENT_INFO`: 1 обычное, 2 редкое, 3 очень редкое, 4 легендарное)
   красит рамку баннера: `banner(text, color, rar)` вешает на `#eventBanner` класс `rar1..rar4`
-  (CSS в `shell_head.html`: своя подсветка `--bc`, у `rar3`/`rar4` — бегущий блик), а при
+  (CSS в `src/hud.css`: своя подсветка `--bc`, у `rar3`/`rar4` — бегущий блик), а при
   `rar >= 4` ещё и осыпает рамку конфетти (`bannerConfetti()` в js5, 34 клочка класса
   `.confetti.bnr` в `#confetti`, живут 2.2 с). Проверки: `rar_order`, `banner_rar`, `banner_confetti`.
   Множитель может быть ОТРИЦАТЕЛЬНЫМ и КРЕПНУТЬ: при льде `S.iceBurn` растёт от движения пальца
@@ -295,7 +298,7 @@ pwsh _build/shotany.ps1 index.html release_inject.js "0,0.15,3.0" out.png
   которого складывается плёнка `aGold`), порог `GOLD_TOUCH = 0.5`. Мимо золота очки НЕ
   начисляются, но трение, физика, покраснение и комбо работают как обычно; накопленные
   «мимо» пиксели сбрасываются, чтобы их нельзя было перенести на золотой. Подсказка в HUD —
-  `S.goldTouch` (1 по золоту / 0 мимо / −1 события нет), её печатает `updateUI` в `js5.js`.
+  `S.goldTouch` (1 по золоту / 0 мимо / −1 события нет), её печатает `updateUI` в `js5_loop.js`.
 - Деним («Игорь», `js2.denimMaps` / `applySkinMat` / `setDenimFx`) и сомбреро (`js2.buildSombrero` /
   `setSombreroLook`) — это материалы и меш в сцене: у кожи меняется `map`/`bumpMap` на пороге
   `SKIN_FX.denim > 0.40` (смена карты = пересборка шейдера, поэтому только на пороге), сомбреро
@@ -305,13 +308,13 @@ pwsh _build/shotany.ps1 index.html release_inject.js "0,0.15,3.0" out.png
   ≈ 0.034): задиры в этих числах дают «вязаный свитер», а не джинсу. При `S.denim > 0.98`
   волосы ПОД тканью — `updateHair` прячет все 12 мешей (`hairHidden`), а не красит их;
   волоски в `DENIM_HAIR` (`js3.applyHairFx`) остаются только как слабая подсветка при неполном
-  дениме. Любая правка здесь — со скриншотом `shotgc.ps1 igor` / `shotgc.ps1 mex`.
+  дениме. Любая правка здесь — со скриншотом `tools/ps1/shotgc.ps1 igor` / `tools/ps1/shotgc.ps1 mex`.
 - Сомбреро — латч-меш с процедурной картой 2048×512, разложенной ПО UV профиля (`uv.y` — вдоль
   профиля, `uv.x` — азимут): три вышитых пояса (`SOMBR_BAND1/2/3`) и золотой кант по краю
   (`SOMBR_RIMV`) + отдельные меш-декоры (кордоны, лента, кант, узел; `sombrKids()` ≥ 6).
   Красная лента-торус над лентой тульи УДАЛЕНА — она закрывала вышивку.
 - Маракасы («Мексиканец», `js2.maracaTexture` / `buildMaraca` / `setMaracaLook`, поле `S.maraca`
-  в `js1.js`, лерп в `updateEvents`, вызов в `animate` после `setSombreroLook`): это НЕ отдельная
+  в `js1_core.js`, лерп в `updateEvents`, вызов в `animate` после `setSombreroLook`): это НЕ отдельная
   геометрия, а роспись ПОВЕРХ той же кожи — второй меш-«рубашка» с `transparent`,
   `depthWrite:false`, `polygonOffset -2/-2`, `renderOrder 2`, смещённый по нормали на 0.0075.
   Координаты росписи приходят атрибутами геометрии `aPaint` (азимут вокруг наружной оси доли +
@@ -321,7 +324,7 @@ pwsh _build/shotany.ps1 index.html release_inject.js "0,0.15,3.0" out.png
   роспись отваливается (проверка `paint_attrs`). `maracaMat.opacity` пересчитывается только
   когда слой видим (`a > 0.01`), поэтому «замороженное» значение вне события — норма.
 - Бриллиант («Ювелир», `js2.buildGem` / `setGemLook` / `gemEnvTexture` / `GEM_U`, поле `S.gem`
-  в `js1.js`, лерп в `updateEvents`, вызов `setGemLook(S.gem, t)` в `animate`, `jewStop()` +
+  в `js1_core.js`, лерп в `updateEvents`, вызов `setGemLook(S.gem, t)` в `animate`, `jewStop()` +
   `setGemLook(0,0)` на `endEvent`/`restartGame`): это ВТОРОЙ меш-«рубашка» поверх той же `sacGeo`
   (`transparent`, `depthWrite:false`, `polygonOffset -2/-2`, `renderOrder 4`, подъём по нормали
   `GEM_OFF = 0.0090`), а НЕ смена текстуры кожи. Огранка держится на атрибутах геометрии, которые
@@ -338,44 +341,120 @@ pwsh _build/shotany.ps1 index.html release_inject.js "0,0.15,3.0" out.png
   вставляется ПЕРЕД `#include <tonemapping_fragment>` — якорей `output_fragment` / `opaque_fragment`
   в `meshphysical_frag` r128 нет, и патч на них просто не сработает. Квантовать нормаль в вершинном
   шейдере запрещено — грани выходят «сахаром/обточенным льдом», нормаль обязана приходить из геометрии.
-  Любая правка камня — со скриншотом `shotgc.ps1 jew` и прогоном `jewel_inject.js`; при камне волосы
+  Любая правка камня — со скриншотом `tools/ps1/shotgc.ps1 jew` и прогоном `jewel_inject.js`; при камне волосы
   прячутся (см. правило волос), иначе они торчат из кристалла.
 - Тряска («землетрясение»): доли тянутся согласованными силами в `wobStep` при `S.quake`, пределы
   хода при этом расширяются (`T_LIM*(1+1.5·qk)` и т. п.), а меш трясётся жёстко через `WOB.qX/qY/qZ`
   в `wobApply`; камера — `Math.max(S.quake*0.02, S.shake)` в `animate` (js5). Числа проверять
   `quake_inject.js`, а не глазом: на одном кадре тряску не видно.
 
+- **Конфиг.** Всё настраиваемое живёт в `config/default.json`, а не в коде: заголовок и
+  версия, CDN-ссылки, список вшитых звуков, ключ localStorage рекорда, параметры имени
+  (имя куки, ключ localStorage, срок, min/max длина, fallback), таблица лидеров
+  (`url`/`anonKey`/имена RPC/`top`/таймауты/шлюзы), чит-панель. В игре читать только через
+  `cfgGet('путь.подпуть', значение_по_умолчанию)` (`js1_core.js`) — пустая строка в конфиге
+  трактуется как «не задано». В страницу уезжают ТОЛЬКО `meta` и `runtime`: `build.*`
+  (пути и режимы сборки) в артефакте быть не должно. Ключи Supabase в исходники не
+  вписывать: для разработки — `config/local.json` (в `.gitignore`) или переменные
+  `S3D_SUPABASE_URL` / `S3D_SUPABASE_KEY`; для релиза — секреты Actions. Логи сборки
+  печатают `supabase=on|off` — это и есть проверка, что конфиг уехал.
+- **Имя игрока** (`js6_meta.js`). Хранится дважды: кука `runtime.player.cookie`
+  (`s3d_name`, `path=/; SameSite=Lax`, `cookieDays` дней) и зеркало
+  `localStorage[runtime.player.storeKey]` — на `file://` куки нет, поэтому без зеркала имя
+  терялось бы. Порядок восстановления: кука → localStorage → `fallback` («АНОН», когда имя
+  не вводили). `cleanName()` обязан совпадать с проверкой имени в `supabase/schema.sql`:
+  2..`maxLen` знаков, буквы/цифры/пробел/`.`/`_`/`-`, управляющие символы и невидимки
+  вычищены; меняешь границу — меняй в обоих местах. В DOM имя уходит ТОЛЬКО через
+  `textContent` (`updateWhoHud`, пауза, строки таблицы) — `innerHTML` с именем запрещён,
+  проверка `names_not_markup`. `setPlayerName()` пишет куку, зеркало, оба поля ввода и
+  сбрасывает `LB.sent`, чтобы новый игрок мог отправить свой рекорд.
+- **Панели интерфейса.** Оверлеи списком `UI_PANELS` (`helpScreen`, `lbScreen`);
+  `openUi(id)` открытую в игре панель ставит игру на паузу, `closeUi()` закрывает, Esc в
+  `js5_loop.js` сначала закрывает панель и только потом паузу. Кнопки — в `#cornerBar`
+  (правый нижний угол, `z-index` выше любого оверлея), новую панель добавлять в три
+  места: DOM в `src/shell_head.html`, стили в `src/hud.css`, id в `UI_PANELS`.
+- **Описание игры** живёт ТОЛЬКО в панели ПОМОЩЬ (`#helpScreen` в `src/shell_head.html`).
+  На стартовом экране стены текста быть не должно (проверка `start_no_wall_of_text`,
+  < 320 знаков). Любая правка механики обязана отразиться в тексте помощи: шансы событий
+  (35/29/20/10/5/1 %), множители (x15/x10/x50/x200/x500, минус у льда), порог достижений,
+  пасхалки — ловится проверками `help_has_*` в `meta_inject.js`.
+- **Таблица лидеров** (`lb*` в `js6_meta.js`). Считается подключённой, только если
+  `runtime.leaderboard.url` похож на `http(s)://…` и `anonKey` длиннее 10 символов
+  (`lbConfigured()`); иначе сетевых вызовов нет вовсе, а панель честно пишет, что адреса не
+  заполнены. Два вызова: `POST {url}/rest/v1/rpc/{rpcTop}` и `.../{rpcSubmit}` с
+  заголовками `apikey` и `Authorization: Bearer`, `keepalive: true` (отправка при
+  закрытии вкладки), таймаут `timeoutMs`. Отправка — ТОЛЬКО при новом личном рекорде:
+  `lbRecord()` зовут `addScore` (js4) и `saveBest` (js4), шлюз `minSubmitMs` между
+  попытками, повтор той же цифры не шлётся (`LB.sent`), ухудшить отправленное нельзя,
+  смена имени обнуляет `LB.sent`. Ответ базы рисуется построчно через `textContent`,
+  своя строка помечается классом `.me`. Границы `minScore`/`maxScore`/длина имени обязаны
+  совпадать с проверками в `supabase/schema.sql` — править в двух местах.
+  В CI смоук-тест боевой сборки собирается БЕЗ ключей (см. `release.yml`): иначе
+  прогон наберёт очки и запишет рекорд «АНОН» в настоящую таблицу.
+- **Порядок IIFE:** `(function () {` открывает `js1_core.js`, закрывает `js6_meta.js`
+  (`})();` есть ТОЛЬКО в конце `js6_meta.js`, в `js5_loop.js` его нет). Хвост `js6_meta.js`
+  — инициализация меты: `S.name = loadPlayerName(); updateWhoHud(); bindMetaUi();
+  lbRenderNote();`. Функции хуков видны через hoisting, поэтому `js4_game.js` законно зовёт
+  `lbRecord()` из `js6_meta.js`.
+- **Отладочные хуки** (`tools/debug_hooks.js`, только в `dist/debug.html`) дополнены:
+  `cfg()` / `cfgSet(path, v)`, `name(v)`, `nameLoad()`, `who()`, `cookie(n, v, d)`,
+  `clean(s)`, `open(id)` / `close()` / `uiOpen()`, `lb()` / `lbFetch(done)` /
+  `lbSubmit(score, sec, force)` / `lbRender()` / `lbState()`. Новые проверки писать на них.
+- **Инжекты** пишут результат в `<title>` коротким префиксом (`CHK`, `REL`, `GSC`, `EV`,
+  `IX`, `JEW`, `QK`, `MTA`, `CLIPS`), работают под `--virtual-time-budget` и обязаны
+  выдерживать http-режим `tools/check.js`: там доступны куки и `localStorage`, поэтому
+  проверки имени можно гонять честно, а сеть в `meta_inject.js` подменяется стабом
+  `window.fetch` (важны URL, заголовки, тело и отрисовка, а не ответ Supabase).
+
 ## Известные грабли
 
-- В `.ps1` захардкожены абсолютный путь проекта (`$dir = 'C:\Users\afrion\AI_projects\ball_scratch'`)
-  и путь Chrome (`C:\Program Files\Google\Chrome\Application\chrome.exe`). При переносе проекта или
-  Chrome на другую машину править в `shot.ps1`, `shotgc.ps1`, `shotany.ps1`, `chkrun.ps1`,
-  `zoomcrop.ps1`, `mont2x2.ps1`.
-- Скрипты рассчитаны на PowerShell 7 (`pwsh`), в Windows PowerShell 5.1 часть конструкций не работает.
-  Если `pwsh` вообще не в PATH (на этой машине так), скрипты заводятся прямым вызовом из-под 5.1:
-  `& _build\chkrun.ps1 debug.html err_inject.js` — `chkrun`, `shot*`, `zoomcrop` так работают.
-- Скриншоты делаются с `--virtual-time-budget`, поэтому время в виртуальном кадре «проматывается»:
-  события и анимации на снимке — установившееся состояние, а не живой кадр.
-- `chkrun.ps1` и `shotany.ps1` ищут html относительно корня проекта, затем в `_build`;
-  временный html пишут в `_build` (`_chk_*.html`, `_any_*.html`, `_gc_*.html`, `_shot_*.html`,
-  `_aud_*.html`).
-- Звук проверяется **только** `audrun.ps1`: офлайн-рендер AudioContext в headless Chrome
-  идёт в реальном времени, а `chkrun.ps1` живёт на виртуальном времени и обрывает рендер —
-  в заголовке так и остаётся «Scratch Simulator 3D».
-- В headless (`chkrun.ps1`) `requestAnimationFrame` почти не крутится: за 12 с виртуального
-  времени `S.playTime` вырастает на ~0.1 с. Поэтому всё, что висит на игровом цикле
-  (сброс комбо через 2 с, плавный набор/отпускание холода, длительность события 10 с,
-  `updateUI` раз в 100 мс), в `interactive_inject.js` либо вызывается напрямую, либо помечается
-  `skip:`. Для честной проверки таких правил — `node _build/serve.js 8731` и живой браузер:
-  там 240 FPS, и числа получаются настоящие.
-- `TEST` в `js2.js` — это тела долек, а не набор тестов; не путать при поиске «тестов».
-- Тосты (`toast()` в js4) в headless нельзя ловить `MutationObserver`-ом: весь инжект — один
-  синхронный таск, колбэк наблюдателя в нём не отрабатывает, а `--virtual-time-budget` гонит
-  время быстрее реального, так что 3-секундные тосты успевают исчезнуть. Правильный способ —
-  синхронный скан `#toasts` с флагом `__seen` на узле (см. `scanToasts` в `interactive_inject.js`).
-  При скане нельзя полагаться на то, что список полный: `toast()` держит только 4 узла и старый
-  узел удаляется ДО скана, поэтому перед проверкой конкретного тоста поле достижений стоит
-  обнулить (`g.ach = {}`) и просканировать сразу после вызова.
-- Git-репозитория нет: до правок историю не сохранить, откатиться нельзя. Если нужна история —
-  сначала `git init` и коммит чистого состояния.
-- Правки, меняющие форму/цвет/волосы, без скриншота считаются непроверенными.
+- Пути больше не захардкожены: `tools/ps1/_common.ps1` считает `$ROOT` от
+  `$PSScriptRoot`, Chrome ищется по `CHROME_BIN` → стандартным местам. При переносе
+  проекта ничего править не нужно; при переносе Chrome — достаточно `CHROME_BIN`.
+- `.ps1` — UTF-8 **с BOM**. Windows PowerShell 5.1 без BOM читает файл как ANSI:
+  кириллица в строках превращается в кашу и парсер падает на первой же русской строке
+  («Unexpected token …»). pwsh 7 и с BOM, и без него работает нормально, поэтому BOM —
+  цена совместимости с 5.1. Если скрипт создаётся заново, BOM надо вернуть
+  (`node`-скрипт дописывает EF BB BF в начало каждого `.ps1`). Самый переносимый путь
+  вообще без PowerShell — `node tools/check.js …`, он же в Actions; если `pwsh` не в
+  PATH, обёртки заводятся так: `& tools\ps1\chkrun.ps1 dist/debug.html err_inject.js`.
+- Chrome пишет «N bytes written to file …» в **stderr**, и PowerShell 5.1 превращает
+  любую строку stderr в ошибку, роняя код возврата скрипта (`NativeCommandError`,
+  exit code 1 при удачном скриншоте). В съёмочных скриптах вокруг вызова Chrome стоит
+  `$ErrorActionPreference='SilentlyContinue'` и `2>&1 | Out-Null`; ориентироваться надо
+  на строку `OK … -> dist\shot_*.png` и на сам файл.
+- Прогон идёт по `http://127.0.0.1` со мини-сервера внутри `tools/check.js`: на `file://`
+  браузер не хранит куки, и проверка имени игрока была бы фиктивной. `--file` — старый
+  режим (там имя из куки не восстанавливается, это НЕ баг игры). Chrome стартует с
+  `--proxy-bypass-list=127.0.0.1`, иначе системный прокси съедает локальный адрес и
+  прогон уходит в таймаут.
+- Chrome-профиль создаётся свежий на каждый прогон (`%TEMP%\s3d_chk_*`): параллельные
+  прогоны не мешают друг другу, а куки прошлого прогона не подкрашивают этот. Ручной
+  запуск Chrome с тем же профилем заблокирует прогон.
+- Скриншоты делаются с `--virtual-time-budget`, поэтому время в виртуальном кадре
+  «проматывается»: события и анимации на снимке — установившееся состояние, а не живой кадр.
+- В headless `requestAnimationFrame` почти не крутится: за 12 с виртуального времени
+  `S.playTime` вырастает на ~0.1 с. Всё, что висит на игровом цикле (сброс комбо, плавный
+  набор холода, длительность события, `updateUI` раз в 100 мс, лерп камня), в проверках
+  вызывается напрямую или помечено `skip:` (потому у `interactive_inject.js` честный
+  результат `ok=80/81`). Для настоящих чисел — `node tools/serve.js 8731` и живой браузер.
+- Звук проверяется **только** `tools/ps1/audrun.ps1`: офлайн-рендер AudioContext в
+  headless идёт в реальном времени, а виртуальный бюджет его обрывает.
+- Тосты (`toast()` в js4) в headless нельзя ловить `MutationObserver`-ом: инжект — один
+  синхронный таск, колбэк наблюдателя в нём не отрабатывает. Правильный способ —
+  синхронный скан `#toasts` с флагом `__seen` на узле (см. `scanToasts` в
+  `interactive_inject.js` и `newToast` в `meta_inject.js`). `toast()` держит только 4 узла,
+  поэтому перед проверкой конкретного тоста поле достижений стоит обнулить и сканировать
+  сразу после вызова.
+- `TEST` в `js2_body.js` — это тела долек, а не набор тестов; не путать при поиске «тестов».
+- `dist/` целиком в `.gitignore`, `dist/index.html` вручную не правится. `dist/debug.html` тоже
+  производный: `tools/check.js` соберёт его сам.
+- Git-репозиторий есть (`main`). Ветка **gh-pages** создаётся `release.yml`
+  force-push'ом — локально её держать не нужно, правки в неё не делать. Pages впервые
+  включается руками: Settings → Pages → Deploy from a branch → `gh-pages` / root.
+  Без секретов `SUPABASE_URL` / `SUPABASE_ANON_KEY` публикуется игра с выключенной
+  таблицей лидеров — это штатный режим, а не поломка.
+- Границы имени и очков живётся в двух местах: `config/default.json` (клиент) и
+  `supabase/schema.sql` (база). Расхождение выглядит как «рекорд не ушёл»: клиент
+  пропускает, база отклоняет с `raise exception`, в панели появляется текст ошибки.
+- Правки, меняющие форму/цвет/волосы/HUD, без скриншота считаются непроверенными.
