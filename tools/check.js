@@ -4,6 +4,9 @@
 
    node tools/check.js <html> <inject.js> [--budget=20000] [--timeout=150000]
                        [--autoplay] [--qs=?old=1] [--chrome=path] [--keep] [--file]
+   [--expect=регулярка] — упасть с кодом 1, если такой строки нет в
+   заголовке: нужно CI, чтобы падать по содержимому проверки, а не только
+   по факту запуска Chrome.
 
    html ищется в корне проекта, затем в dist/ и tools/checks. Инжект
    вставляется перед </body> и пишет результат в <title>; раннер печатает
@@ -32,6 +35,7 @@ const budget = Number(arg('budget', '20000'));
 const timeout = Number(arg('timeout', '0'));
 const qs = arg('qs', '');
 const autoplay = process.argv.indexOf('--autoplay') >= 0;
+const expect = arg('expect', '');
 const keep = process.argv.indexOf('--keep') >= 0;
 
 function findFile(f, extra) {
@@ -132,9 +136,26 @@ function finish(url, srv) {
     if (srv) { srv.close(); if (srv.closeAllConnections) srv.closeAllConnections(); }
     if (!keep) { try { fs.unlinkSync(tmp); } catch (e) {} }
     const m = /<title>([^<]*)<\/title>/.exec(dom);
-    if (m) { console.log('TITLE: ' + m[1]); process.exit(0); }
-    console.log('NO TITLE; exit=' + code + ' bytes=' + dom.length + (err ? ' stderr=' + err.slice(0, 300) : ''));
-    process.exit(1);
+    if (!m) {
+      console.log('NO TITLE; exit=' + code + ' bytes=' + dom.length + (err ? ' stderr=' + err.slice(0, 300) : ''));
+      process.exit(1);
+    }
+    const title = m[1];
+    console.log('TITLE: ' + title);
+    /* --expect=регулярка: без неё прогон «зелёный» и когда проверка внутри
+       инжекта провалилась (инжект всё равно пишет заголовок). Для CI это
+       единственная возможность упасть по содержимому, а не по факту запуска.
+       Заголовок приходит HTML-экранированным: «>» в шаблоне писать как &gt;. */
+    if (expect) {
+      let re = null;
+      try { re = new RegExp(expect); } catch (e) {
+        console.log('EXPECT: неверная регулярка: ' + e.message);
+        process.exit(1);
+      }
+      if (!re.test(title)) { console.log('EXPECT FAIL: /' + expect + '/ не найден'); process.exit(1); }
+      console.log('EXPECT ok');
+    }
+    process.exit(0);
   });
 }
 

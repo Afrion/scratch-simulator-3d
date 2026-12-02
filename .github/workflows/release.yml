@@ -29,10 +29,12 @@ jobs:
 
       # Сначала смоук на сборке БЕЗ ключей: боевой прогон игры набирает очки,
       # и с настоящими ключами он записал бы рекорд «АНОН» в реальную таблицу.
+      # --expect: падать, если в заголовке проверки нет нужной строки, а не
+      # только если Chrome не запустился.
       - name: Build + smoke (без Supabase)
         run: |
           node tools/build.js
-          node tools/check.js dist/index.html rel_inject.js
+          node tools/check.js dist/index.html rel_inject.js --expect="errs=none.*canvas=1"
 
       - name: Build (боевая артефакт с конфигом из секретов)
         run: node tools/build.js
