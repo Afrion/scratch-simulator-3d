@@ -66,15 +66,51 @@ end;
 $$;
 
 -- проверка: ищем в теле функции старый слэш перед точкой или дефисом.
--- поисковый паттерн собран склейкой, чтобы сам запрос не спотыкался о экранирование
+-- ВАЖНО: LIKE есть нельзя — слэш в LIKE это символ экранирования, и '\p'
+-- схлопывается в 'p'. Поэтому сравниваем текст тела БЕЗ обратных слэшей.
 select case
          when strpos(prosrc, chr(92) || '.') > 0 or strpos(prosrc, chr(92) || '-') > 0
            then 'ВСЁ ЕЩЁ СЛОМАНО: в теле функции остался обратный слэш перед точкой или дефисом'
-         when prosrc like '%[\p{L}\p{N} ._-]%'
+         when strpos(replace(prosrc, chr(92), ''), '[p{L}p{N} ._-]') > 0
            then 'ОК: регулярка исправлена'
-         else 'СТРАННО: паттерна имени в теле вообще нет — посмотри prosrc руками'
+         else 'СТРАННО: паттерна имени в теле нет — посмотри prosrc руками'
        end as itog,
        prosrc
   from pg_proc
  where proname = 'scores_submit'
    and pronamespace = 'public'::regnamespace;
+
+-- что ещё в этой базе может отклонять запись (только чтение)
+select 'функции' as что, n.nspname || '.' || p.proname || '(' ||
+       pg_get_function_identity_arguments(p.oid) || ')' as что_имеем
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where p.proname like 'scores%'
+ union all
+select 'ограничение', conname || ' -> ' || pg_get_constraintdef(oid)
+  from pg_constraint where conrelid = 'public.scores'::regclass
+ union all
+select 'триггер', tgname || ' -> ' || pg_get_triggerdef(oid)
+  from pg_trigger where tgrelid = 'public.scores'::regclass and not tgisinternal
+ union all
+select 'политика', polname || ' [' || polcmd || '] using ' ||
+       coalesce(pg_get_expr(polqual, polrelid), '-') || ' check ' ||
+       coalesce(pg_get_expr(polwithcheck, polrelid), '-')
+  from pg_policy where polrelid = 'public.scores'::regclass
+ order by 1, 2;
+
+-- принимает ли ЭТА база сами паттерны имени (только чтение).
+-- каждый паттерн проверяется в своем блоке, чтобы одна ошибка не обрывала скрипт;
+-- результат виден во вкладке Messages (RAISE NOTICE)
+do $$
+declare pat text;
+begin
+  foreach pat in array array['^[\p{L}\p{N} _\.\-]+$', '^[\p{L}\p{N} ._-]+$', '^[[:alpha:][:digit:] ._-]+$']
+  loop
+    begin
+      if 'ТЕСТ АГЕНТ' ~ pat then raise notice 'OK (совпало)      %', pat;
+      else raise notice 'OK (но не совпало) %', pat; end if;
+    exception when others then
+      raise notice 'ПЛОХО              % -> %', pat, sqlerrm;
+    end;
+  end loop;
+end $$;
