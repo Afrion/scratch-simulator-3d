@@ -1,10 +1,6 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Scratch Simulator 3D</title>
-<style>
+/* ================= HUD / ОВЕРЛЕИ =================
+   Всё, что рисуют поверх Three.js. id объявлены в src/shell_head.html,
+   доступ к ним — через $('id') в js4_game / js5_loop / js6_meta. */
   * { margin:0; padding:0; box-sizing:border-box; }
   html,body { width:100%; height:100%; overflow:hidden; background:#0b1030;
     font-family:'Segoe UI', system-ui, -apple-system, sans-serif; color:#fff;
@@ -29,13 +25,23 @@
   #timer { top:20px; right:22px; font-size:30px; font-weight:700; font-variant-numeric:tabular-nums;
     color:#ffe9a8; text-shadow:0 0 10px rgba(255,200,80,.75); }
   #best { top:56px; right:22px; font-size:13px; opacity:.6; letter-spacing:1px; }
-  #fps { bottom:16px; right:118px; font-size:12px; color:#8b8b96; font-variant-numeric:tabular-nums; }
+  /* имя игрока под рекордом: по нему игрок находит себя в таблице лидеров */
+  #who { top:76px; right:22px; font-size:12px; opacity:.45; letter-spacing:1px; }
+  #fps { bottom:16px; right:142px; font-size:12px; color:#8b8b96; font-variant-numeric:tabular-nums; }
 
-  #muteBtn { position:fixed; z-index:12; bottom:14px; right:18px; width:88px; padding:9px 0;
+  /* ---------------- УГОЛОВАЯ ПАНЕЛЬ ----------------
+    ПОМОЩЬ / РЕКОРДЫ / ЗВУК — стоят в правом нижнем углу и НЕ прячутся ни на
+    старте, ни в игре: z-index выше оверлеев, поэтому кнопка помощи доступна
+    в любой момент. Класс .hudBtn общий — иначе три кнопки разъезжаются по
+    правилам CSS. */
+  #cornerBar { position:fixed; z-index:26; right:18px; bottom:14px; display:flex;
+    flex-direction:column; gap:8px; pointer-events:none; }
+  .hudBtn { pointer-events:auto; cursor:pointer; width:112px; padding:9px 0;
     background:rgba(18,18,34,.66); border:1px solid rgba(120,200,255,.35); border-radius:10px;
-    color:#cfefff; font-size:13px; letter-spacing:1px; cursor:pointer; pointer-events:auto;
+    color:#cfefff; font-size:13px; letter-spacing:1px; font-family:inherit;
     backdrop-filter:blur(4px); }
-  #muteBtn:hover { background:rgba(40,60,110,.75); }
+  .hudBtn:hover { background:rgba(40,60,110,.75); }
+  .hudBtn.on { border-color:rgba(255,217,122,.6); color:#ffd97a; }
 
   #eventBanner { top:76px; left:50%; transform:translateX(-50%); font-size:18px; font-weight:700;
     letter-spacing:1px; padding:8px 18px; border-radius:22px; background:rgba(10,10,25,.5);
@@ -80,6 +86,12 @@
     background:radial-gradient(circle at 50% 40%, rgba(40,20,80,.78), rgba(6,8,24,.95));
     backdrop-filter:blur(3px); padding:24px; }
   .overlay.hidden { display:none; }
+  /* панель с текстом: содержимое длиннее экрана, поэтому скролл и верхняя
+     привязка, а не вертикальное центрирование */
+  /* z-index выше меню паузы: панель помощи может лесть поверх него, когда
+     игру автоматически ставишь на паузу, открыв правила */
+  .overlay.panel { justify-content:flex-start; overflow-y:auto; padding:44px 18px 56px; z-index:22; }
+  .box { width:min(920px,96vw); display:flex; flex-direction:column; gap:14px; }
   .title { font-size:52px; font-weight:900; letter-spacing:2px; line-height:1.1;
     color:#fff; text-shadow:0 0 12px #ff7ab8, 0 0 34px #b8308f, 0 0 70px #6a1bb0; }
   .sub { font-size:15px; opacity:.75; max-width:560px; line-height:1.65; }
@@ -89,13 +101,70 @@
   .btn { pointer-events:auto; cursor:pointer; margin-top:8px; padding:14px 34px; font-size:18px;
     font-weight:700; letter-spacing:1px; color:#0b0b16; border:none; border-radius:12px;
     background:linear-gradient(135deg,#7ff0ff,#4fb8ff 45%,#c67cff); box-shadow:0 0 24px rgba(90,180,255,.45);
-    transition:transform .12s, box-shadow .2s; }
+    transition:transform .12s, box-shadow .2s; font-family:inherit; }
   .btn:hover { transform:scale(1.05); box-shadow:0 0 34px rgba(140,200,255,.7); }
   .btn.ghost { background:rgba(255,255,255,.08); color:#e9f4ff; border:1px solid rgba(255,255,255,.25);
     box-shadow:none; font-weight:600; font-size:15px; padding:11px 26px; }
   .menu { display:flex; flex-direction:column; gap:10px; align-items:center; }
+  /* крестик закрытия панели: фиксирован, чтобы дотянуться без скролла */
+  .xBtn { position:fixed; top:14px; right:16px; z-index:2; pointer-events:auto; cursor:pointer;
+    width:38px; height:34px; line-height:1; font-size:19px; border-radius:10px; color:#e9f4ff;
+    background:rgba(14,18,36,.7); border:1px solid rgba(255,255,255,.28); }
+  .xBtn:hover { background:rgba(60,80,130,.8); }
   #errorBox { position:fixed; inset:0; z-index:40; display:none; align-items:center; justify-content:center;
     text-align:center; padding:30px; background:#0b0b16; color:#ffb3c0; font-size:18px; line-height:1.6; }
+
+  /* ---------------- СТАРТ: ИМЯ ИГРОКА ----------------
+     Имя нужно только для таблицы лидеров, поэтому оно не блокирует старт:
+     пустое поле = «АНОН» из конфига. */
+  .nameBox { display:flex; flex-direction:column; gap:7px; align-items:center; }
+  .nameLabel { font-size:12px; letter-spacing:3px; opacity:.6; }
+  #nameInput, #lbName { pointer-events:auto; width:min(330px,80vw); padding:11px 14px;
+    font-size:17px; text-align:center; letter-spacing:1px; color:#fff; font-family:inherit;
+    background:rgba(10,14,30,.75); border:1px solid rgba(140,190,255,.4); border-radius:10px; }
+  #nameInput:focus, #lbName:focus { outline:none; border-color:#7ff0ff;
+    box-shadow:0 0 16px rgba(90,180,255,.4); }
+  .nameHint { font-size:12px; opacity:.45; max-width:340px; line-height:1.5; }
+
+  /* ---------------- ПОМОЩЬ ---------------- */
+  .panelTitle { font-size:26px; font-weight:900; letter-spacing:3px; color:#fff;
+    text-shadow:0 0 12px rgba(120,190,255,.6); }
+  .panelLead { font-size:14px; opacity:.7; line-height:1.6; max-width:760px; margin:0 auto; }
+  .helpCols { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; text-align:left; }
+  .hCard { background:rgba(12,16,34,.72); border:1px solid rgba(120,160,220,.22);
+    border-radius:12px; padding:12px 14px; }
+  .hCard h3 { font-size:12px; letter-spacing:2px; color:#8fd3ff; margin-bottom:8px; font-weight:700; }
+  .hCard p { font-size:13.5px; line-height:1.6; opacity:.88; }
+  .hCard ul { list-style:none; }
+  .hCard li { font-size:13.5px; line-height:1.5; padding:5px 0; opacity:.92;
+    border-bottom:1px dashed rgba(255,255,255,.08); }
+  .hCard li:last-child { border-bottom:none; }
+  .hCard li b { font-weight:700; }
+  .hCard li small { display:block; opacity:.62; font-size:12.5px; margin-top:2px; }
+  .mx { font-weight:800; color:#ffd97a; }
+  .mx.neg { color:#8fe4ff; }
+  .ch { opacity:.5; font-size:12px; }
+  .wide { grid-column:1 / -1; }
+
+  /* ---------------- ТАБЛИЦА ЛИДЕРОВ ---------------- */
+  .lbSelf { display:flex; gap:8px; align-items:center; justify-content:center; flex-wrap:wrap; }
+  #lbName { width:min(230px,60vw); padding:8px 12px; font-size:15px; }
+  .lbBtn { pointer-events:auto; cursor:pointer; padding:9px 16px; font-size:13px; letter-spacing:1px;
+    color:#e9f4ff; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.25);
+    border-radius:10px; font-family:inherit; }
+  .lbBtn:hover { background:rgba(120,170,255,.28); }
+  #lbBody { width:min(660px,94vw); margin:0 auto; }
+  .lbRow { display:grid; grid-template-columns:46px 1fr 104px; gap:10px; align-items:center;
+    padding:8px 12px; border-radius:9px; font-size:15px; text-align:left;
+    background:rgba(14,18,38,.62); border:1px solid rgba(120,160,220,.16); }
+  .lbRow + .lbRow { margin-top:6px; }
+  .lbRow .rk { color:#8fd3ff; font-weight:800; font-variant-numeric:tabular-nums; }
+  .lbRow .pl { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lbRow .sc { text-align:right; font-weight:800; color:#ffd97a; font-variant-numeric:tabular-nums; }
+  .lbRow.me { border-color:rgba(255,217,122,.55); background:rgba(58,48,16,.55); }
+  .lbRow.me .pl::after { content:' — это ты'; font-size:11.5px; opacity:.6; font-weight:400; }
+  .lbRow.top .rk { color:#ffd76e; }
+  #lbNote { font-size:12.5px; opacity:.55; line-height:1.5; max-width:660px; margin:10px auto 0; }
 
   /* Изморозь: то, что похолодало, должно читаться не только по объекту.
      Непрозрачность слоя задаёт холод (0..1); по краям — холодное сине-белое
@@ -170,67 +239,17 @@
   .cbtn:hover { background:rgba(120,170,255,.28); }
   #cheatState { color:#9fb6d8; font-size:11px; line-height:1.45; }
 
+  @media (max-width:760px){
+    .helpCols { grid-template-columns:1fr; }
+    .overlay.panel { padding:52px 12px 40px; }
+  }
   @media (max-width:640px){ #score{font-size:38px} #mult{font-size:20px; top:60px} #status{top:88px}
-    .title{font-size:32px} #toasts{width:200px; top:110px} #fps{right:112px}
+    .title{font-size:32px} #toasts{width:200px; top:110px} #fps{right:134px}
+    #who{font-size:11px}
+    .hudBtn{width:88px; font-size:11px; padding:7px 0}
+    .lbRow{grid-template-columns:38px 1fr 84px; font-size:13.5px}
     /* баннер событий стал длиннее («очки только по золотому») — на узком
        экране перестал влезать в одну строку: мельше шрифт, перенос, и уводим
        его вниз, чтобы двухстрочный баннер не наезжал на статус и тосты */
-    #eventBanner{top:auto; bottom:56px; font-size:12px; letter-spacing:0; padding:6px 10px;
+    #eventBanner{top:auto; bottom:120px; font-size:12px; letter-spacing:0; padding:6px 10px;
       max-width:92vw; white-space:normal; text-align:center; line-height:1.35} }
-</style>
-</head>
-<body>
-
-<div class="hud" id="score">0</div>
-<div class="hud" id="mult">x1</div>
-<div class="hud" id="status">ЦЕЛЬСЯ ПО МОШОНКЕ</div>
-<div class="hud" id="timer">00:00</div>
-<div class="hud" id="best">РЕКОРД: 0</div>
-<div class="hud" id="fps">-- FPS</div>
-<div class="hud" id="eventBanner"></div>
-<div class="hud" id="centerMsg"></div>
-<div id="frost"></div>
-<div id="overheat"></div>
-<div id="zzz"></div>
-<div id="confetti"></div>
-<div id="toasts"></div>
-<button id="muteBtn">ЗВУК: ВКЛ</button>
-
-<div class="overlay" id="startScreen">
-  <div class="title">SCRATCH<br>SIMULATOR 3D</div>
-  <div class="sub">В центре сцены висит мошонка. Ей зудится.<br>
-    Веди курсором (или пальцем) по объекту, чтобы чесать — капля за каплей набегают очки.<br>
-    Чем быстрее чешешь, тем жирнее множитель: <b>x1 → x2 → x3 → x5</b>.<br>
-    Камера вращается сама; вращай её перетаскиванием <i>мимо</i> объекта, зум — колёсиком.<br>
-    Примерно раз в минуту случается <b>событие</b> — оно пишет только баннер сверху,
-    а рамка баннера светится тем сильнее, чем реже событие:
-    золотое яичко <b>x15</b>, землетрясение <b>x10</b>, мексиканец с сомбреро <b>x50</b>,
-    Игорь в джинсовой ткани <b>x200</b>, ледяной ветер — <b>минус</b> (чем упорнее чешешь,
-    тем больше теряешь), и одно на сто событий — <b>ЮВЕЛИР</b>: мошонка превращается
-    в бриллиант, <b>x500</b>.<br>
-    Спрятаны пасхалки: долби в одно место, чеши очень быстро, оставь её в покое надолго
-    или напечатай <span class="kbd">ЧЕСАТЬ</span>.<br>
-    <span class="kbd">Esc</span> — пауза.</div>
-  <div class="bestline" id="startBest">ЛУЧШИЙ РЕЗУЛЬТАТ: 0</div>
-  <button class="btn" id="startBtn">НАЧАТЬ ЧЕСАТЬ</button>
-</div>
-
-<div class="overlay hidden" id="pauseMenu">
-  <div class="title" style="font-size:38px">ПАУЗА</div>
-  <div class="sub" id="pauseStats">Очки: 0</div>
-  <div class="menu">
-    <button class="btn" id="resumeBtn">ПРОДОЛЖИТЬ</button>
-    <button class="btn ghost" id="restartBtn">ЗАНОВО</button>
-    <button class="btn ghost" id="muteBtn2">ЗВУК: ВКЛ</button>
-  </div>
-</div>
-
-<div id="cheat" class="hidden">
-  <div id="cheatHead">ПРОВЕРКА <button id="cheatClose">&#215;</button></div>
-  <div class="cheatRow" id="cheatEvents"></div>
-  <div class="cheatRow" id="cheatEggs"></div>
-  <div class="cheatRow" id="cheatMisc"></div>
-  <div id="cheatState"></div>
-</div>
-
-<div id="errorBox"></div>

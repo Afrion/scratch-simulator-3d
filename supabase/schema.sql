@@ -1,0 +1,115 @@
+-- ============================================================================
+--  Scratch Simulator 3D — таблица лидеров (Postgres / Supabase)
+--  Запуск: Supabase Studio → SQL Editor → вставить и Run.
+--  (или через CLI: скопировать в supabase/migrations/NNN_leaderboard.sql
+--   и выполнить `supabase db push`)
+--
+--  Правила игры, которые здесь защищаются:
+--    * один игрок = одна строка (ключ — имя в нижнем регистре), в таблице
+--      живёт ЛУЧШИЙ результат;
+--    * читает любой (публичный anon-ключ), пишет тоже любой, НО только через
+--      функцию scores_submit(): она проверяет имя, границы очков и
+--      правдоподобность. Прямых INSERT/UPDATE для anon нет;
+--    * имя и очки приходят от клиента, так что это защита от мусора и
+--      случайных чисел, а не от целеустремлённого читера: аккаунтов в игре нет.
+-- ============================================================================
+
+create table if not exists public.scores (
+  player_key   text        primary key,           -- lower(btrim(player))
+  player       text        not null,              -- как игрок сам написал
+  score        bigint      not null check (score >= 0 and score <= 100000000),
+  play_seconds integer     not null default 0 check (play_seconds >= 0),
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+
+create index if not exists scores_score_idx on public.scores (score desc, updated_at asc);
+
+alter table public.scores enable row level security;
+
+-- Чтение открыто: таблица лидеров публичная.
+drop policy if exists "scores read" on public.scores;
+create policy "scores read" on public.scores
+  for select to anon, authenticated using (true);
+-- Намеренно НЕТ политик insert/update/delete: запись только через RPC.
+
+-- ---------------------------------------------------------------------------
+--  scores_top(p_limit) — первые N строк, ранг считается по очкам.
+--  Ранг через rank(): одинаковые очки получают одинаковое место.
+-- ---------------------------------------------------------------------------
+create or replace function public.scores_top(p_limit integer default 25)
+returns table (player text, score bigint, play_seconds integer, rank bigint)
+language sql stable security definer set search_path = public as $$
+  select s.player,
+         s.score,
+         s.play_seconds,
+         rank() over (order by s.score desc, s.updated_at asc) as rank
+    from public.scores s
+   order by s.score desc, s.updated_at asc
+   limit greatest(1, least(coalesce(p_limit, 25), 100));
+$$;
+
+-- ---------------------------------------------------------------------------
+--  scores_submit(p_player, p_score, p_seconds) — единственная дверь на запись.
+--  Возвращает итоговую строку игрока и его место: (player, score, rank).
+--  Старый рекорд никогда не ухудшается: если прислали меньше, строка просто
+--  остаётся как есть — повторные отправки безопасны.
+-- ---------------------------------------------------------------------------
+create or replace function public.scores_submit(
+  p_player text, p_score bigint, p_seconds integer)
+returns table (player text, score bigint, rank bigint)
+language plpgsql security definer set search_path = public as $$
+declare
+  nm text := btrim(coalesce(p_player, ''));
+  k  text := lower(btrim(coalesce(p_player, '')));
+  sc bigint := coalesce(p_score, 0);
+  sec integer := coalesce(p_seconds, 0);
+  rec public.scores%rowtype;
+  v_rank bigint;
+begin
+  -- имя: 2..20 знаков, буквы/цифры/пробел/точка/дефис/подчёркивание
+  if char_length(nm) < 2 or char_length(nm) > 20 then
+    raise exception 'bad name: length %', char_length(nm);
+  end if;
+  if nm !~ '^[\p{L}\p{N} _\.\-]+$' then
+    raise exception 'bad name: chars';
+  end if;
+
+  -- очки: разумные границы игры. Верхняя планка с большим запасом: за 12 секунд
+  -- «Ювелира» (x500) честный игрок снимает десятки тысяч, а 20 млн — это уже
+  -- явный мусор. Аккаунтов в игре нет, поэтому это граница от мусора, а не
+  -- античит: он отсекает 1e9 и «nan», но не хот-ключевика.
+  if sc < 50 or sc > 20000000 then
+    raise exception 'bad score: %', sc;
+  end if;
+  if sec < 0 or sec > 86400 then
+    raise exception 'bad seconds: %', sec;
+  end if;
+  -- за три секунды даже в идеале не набрать 5000: короткая сессия с огромным
+  -- счётом — признак мусорной заявки
+  if sc > 5000 and sec < 3 then
+    raise exception 'implausible: % очков за % с', sc, sec;
+  end if;
+
+  insert into public.scores as s (player_key, player, score, play_seconds)
+  values (k, nm, sc, sec)
+  on conflict (player_key) do update
+     set score        = excluded.score,
+         player       = excluded.player,
+         play_seconds = greatest(s.play_seconds, excluded.play_seconds),
+         updated_at   = now()
+   where excluded.score > s.score
+  returning * into rec;
+
+  if rec is null then
+    select * into rec from public.scores where player_key = k;
+  end if;
+
+  select count(*) + 1 into v_rank from public.scores where score > rec.score;
+  return query select rec.player, rec.score, v_rank;
+end;
+$$;
+
+grant execute on function public.scores_top(integer)    to anon, authenticated;
+grant execute on function public.scores_submit(text, bigint, integer) to anon, authenticated;
+revoke insert, update, delete on public.scores from anon, authenticated;

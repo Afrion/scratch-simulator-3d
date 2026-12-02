@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Scratch Simulator 3D</title>
+<style>
+/*__HUD_CSS__*/
+</style>
+</head>
+<body>
+
+<div class="hud" id="score">0</div>
+<div class="hud" id="mult">x1</div>
+<div class="hud" id="status">ЦЕЛЬСЯ ПО МОШОНКЕ</div>
+<div class="hud" id="timer">00:00</div>
+<div class="hud" id="best">РЕКОРД: 0</div>
+<div class="hud" id="who"></div>
+<div class="hud" id="fps">-- FPS</div>
+<div class="hud" id="eventBanner"></div>
+<div class="hud" id="centerMsg"></div>
+<div id="frost"></div>
+<div id="overheat"></div>
+<div id="zzz"></div>
+<div id="confetti"></div>
+<div id="toasts"></div>
+
+<!-- Угол игры: помощь, таблица лидеров, звук. Видны ВСЕГДА — и на старте,
+     и в игре (z-index выше оверлеев), поэтому описание механик не обязано
+     торчать на стартовом экране. -->
+<div id="cornerBar">
+  <button class="hudBtn" id="helpBtn">ПОМОЩЬ</button>
+  <button class="hudBtn" id="lbBtn">РЕКОРДЫ</button>
+  <button class="hudBtn" id="muteBtn">ЗВУК: ВКЛ</button>
+</div>
+
+<div class="overlay" id="startScreen">
+  <div class="title">SCRATCH<br>SIMULATOR 3D</div>
+  <div class="nameBox">
+    <div class="nameLabel">КАК ТЕБЯ ЗОВАТЬ</div>
+    <input id="nameInput" maxlength="20" autocomplete="off" spellcheck="false" placeholder="введи имя">
+    <div class="nameHint">Имя нужно для таблицы лидеров и сохранится в куке: в следующий раз подставится само. Правила — кнопка ПОМОЩЬ в углу.</div>
+  </div>
+  <div class="bestline" id="startBest">ЛУЧШИЙ РЕЗУЛЬТАТ: 0</div>
+  <button class="btn" id="startBtn">НАЧАТЬ ЧЕСАТЬ</button>
+</div>
+
+<div class="overlay panel hidden" id="helpScreen">
+  <button class="xBtn" id="helpClose">&#215;</button>
+  <div class="box">
+    <div class="panelTitle">КАК ИГРАТЬ</div>
+    <div class="panelLead">Мошонке зудится. Веди курсором или пальцем ПО объекту — капает счёт.
+      Цель захода — набрать как можно больше; лучший результат уходит в таблицу лидеров.</div>
+    <div class="helpCols">
+      <div class="hCard">
+        <h3>УПРАВЛЕНИЕ</h3>
+        <ul>
+          <li><b>Курсор или палец по объекту</b><small>чесать; чем быстрее, тем больше очков</small></li>
+          <li><b>Тащить мимо объекта</b><small>вращение камеры; колёсико или щипок — приближение</small></li>
+          <li><span class="kbd">Esc</span> — пауза &nbsp; <span class="kbd">M</span> — звук</li>
+        </ul>
+      </div>
+      <div class="hCard">
+        <h3>КОМБО И ОЧКИ</h3>
+        <p>Чем быстрее водишь, тем жирнее множитель: <b>x1 → x2 → x3 → x5</b>. Две секунды
+        простоя — комбо гаснет. Очки = сила трения × комбо × множитель события × бонус
+        пасхалки. В паузе время и физика стоят.</p>
+      </div>
+      <div class="hCard wide">
+        <h3>СОБЫТИЯ — примерно раз в 25–60 секунд</h3>
+        <ul>
+          <li><b>Золотое яичко</b> <span class="ch">35 %</span> <span class="mx">x15</span>
+            <small>10 с. Очки идут, только пока палец на золотой доле яичка; мимо — трение есть, очков нет.</small></li>
+          <li><b>Землетрясение</b> <span class="ch">29 %</span> <span class="mx">x10</span>
+            <small>10 с. Объект трясёт — целясь, держи палец на ткани.</small></li>
+          <li><b>Ледяной ветер</b> <span class="ch">20 %</span> <span class="mx neg">−1…−12</span>
+            <small>10 с. Чесание СНИМАЕТ очки, и чем упорнее трёшь, тем глубже минус. Просто пережди холод.</small></li>
+          <li><b>Мексиканец</b> <span class="ch">10 %</span> <span class="mx">x50</span>
+            <small>12 с. Сомбреро, марьячи, яички-маракасы.</small></li>
+          <li><b>Игорь</b> <span class="ch">5 %</span> <span class="mx">x200</span>
+            <small>12 с. Кожа оделась джинсой: скользит хуже, зато множитель огромный.</small></li>
+          <li><b>ЮВЕЛИР</b> <span class="ch">1 %</span> <span class="mx">x500</span>
+            <small>12 с. Мошонка превращается в бриллиант.</small></li>
+        </ul>
+      </div>
+      <div class="hCard">
+        <h3>ПАСХАЛКИ</h3>
+        <ul>
+          <li><b>Сверхзуд</b><small>5 быстрых тычков в одно место за 1,5 с → 300 × комбо.</small></li>
+          <li><b>Сон</b><small>45 с без движения — мошонка засыпает; разбуди → +50 и x2 на 5 с.</small></li>
+          <li><b>Кодовое слово</b><small>напечатай в игре ЧЕСАТЬ или SCRATCH → ровно +1000.</small></li>
+          <li><b>Перегрев</b><small>5 с очень быстрого чесания → сбавь темп, и будет пар и +200.</small></li>
+          <li><b>Своя рука</b><small>20 с чесать только с одной стороны → x1.5 на 10 с.</small></li>
+        </ul>
+      </div>
+      <div class="hCard">
+        <h3>ДОСТИЖЕНИЯ</h3>
+        <ul>
+          <li><b>Разогрев</b> 500 · <b>Мастер зуда</b> 2500 · <b>ЛЕГЕНДА ЗУДА</b> 10 000 очков</li>
+          <li><b>В ударе</b> — 3 секунды подряд на x5</li>
+          <li><b>Железные пальцы</b> — 10 минут чесания за заход</li>
+          <li><b>Золотые руки</b> — 1000 очков, набранных по золоту</li>
+          <li><b>Свидетель чудес</b> — пережить 5 событий за заход</li>
+        </ul>
+      </div>
+      <div class="hCard wide">
+        <h3>ИМЯ И ТАБЛИЦА ЛИДЕРОВ</h3>
+        <p>Имя спрашивается один раз, живёт в куке и подставляется само. Новый рекорд
+        отправляется в таблицу лидеров автоматически; сменить имя можно в окне
+        <b>РЕКОРДЫ</b>. Если сервер таблицы не подключён, там так и будет написано,
+        а рекорд останется только в этом браузере.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay panel hidden" id="lbScreen">
+  <button class="xBtn" id="lbClose">&#215;</button>
+  <div class="box">
+    <div class="panelTitle">ТАБЛИЦА ЛИДЕРОВ</div>
+    <div class="lbSelf">
+      <input id="lbName" maxlength="20" autocomplete="off" spellcheck="false" placeholder="имя игрока">
+      <button class="lbBtn" id="lbNameBtn">СМЕНИТЬ ИМЯ</button>
+      <button class="lbBtn" id="lbRefreshBtn">ОБНОВИТЬ</button>
+    </div>
+    <div id="lbBody"></div>
+    <div id="lbNote"></div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="pauseMenu">
+  <div class="title" style="font-size:38px">ПАУЗА</div>
+  <div class="sub" id="pauseStats">Очки: 0</div>
+  <div class="menu">
+    <button class="btn" id="resumeBtn">ПРОДОЛЖИТЬ</button>
+    <button class="btn ghost" id="restartBtn">ЗАНОВО</button>
+    <button class="btn ghost" id="muteBtn2">ЗВУК: ВКЛ</button>
+  </div>
+</div>
+
+<div id="cheat" class="hidden">
+  <div id="cheatHead">ПРОВЕРКА <button id="cheatClose">&#215;</button></div>
+  <div class="cheatRow" id="cheatEvents"></div>
+  <div class="cheatRow" id="cheatEggs"></div>
+  <div class="cheatRow" id="cheatMisc"></div>
+  <div id="cheatState"></div>
+</div>
+
+<div id="errorBox"></div>

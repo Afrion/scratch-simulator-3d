@@ -1,15 +1,16 @@
-# Собирает 4 скриншота в одну сетку 2x2 (для быстрой сравнительной оценки).
-# Usage: .\mont2x2.ps1 out.png a.png b.png c.png d.png
+﻿# Собирает 4 скриншота в одну сетку 2x2 (для быстрой сравнительной оценки).
+# Использование: pwsh tools/ps1/mont2x2.ps1 out.png a.png b.png c.png d.png
 param([Parameter(Mandatory=$true)][string]$out,
       [Parameter(Mandatory=$true)][string[]]$imgs)
 Add-Type -AssemblyName System.Drawing
-$dir = 'C:\Users\afrion\AI_projects\ball_scratch\_build'
+. (Join-Path $PSScriptRoot '_common.ps1')
+Ensure-Dist
 $w = 640; $h = 400
 $bmp = New-Object System.Drawing.Bitmap ($w*2), ($h*2)
 $g = [System.Drawing.Graphics]::FromImage($bmp)
 $g.Clear([System.Drawing.Color]::Black)
 for ($i = 0; $i -lt 4 -and $i -lt $imgs.Count; $i++) {
-  $p = Join-Path $dir $imgs[$i]
+  $p = if ([IO.Path]::IsPathRooted($imgs[$i])) { $imgs[$i] } else { Join-Path $DIST $imgs[$i] }
   if (-not (Test-Path $p)) { continue }
   $im = [System.Drawing.Image]::FromFile($p)
   $x = ($i % 2) * $w; $y = [math]::Floor($i / 2) * $h
@@ -20,7 +21,7 @@ for ($i = 0; $i -lt 4 -and $i -lt $imgs.Count; $i++) {
   $g.DrawString(($i+1).ToString(), (New-Object System.Drawing.Font('Arial', 22, [System.Drawing.FontStyle]::Bold)), [System.Drawing.Brushes]::Yellow, ($x+8), ($y+6))
 }
 $g.Dispose()
-$dest = Join-Path $dir $out
+$dest = Join-Path $DIST $out
 $bmp.Save($dest, [System.Drawing.Imaging.ImageFormat]::Png)
 $bmp.Dispose()
 "OK $dest"

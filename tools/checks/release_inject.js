@@ -6,7 +6,7 @@
   function run() {
     var el = document.getElementById('startScreen');
     if (el) el.style.display = 'none';
-    [].forEach.call(document.querySelectorAll('.hud, #toasts, #muteBtn'), function (e) {
+    [].forEach.call(document.querySelectorAll('.hud, #toasts, #cornerBar'), function (e) {
       e.style.opacity = '0.08';
     });
     var c = document.querySelector('canvas');

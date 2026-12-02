@@ -1,8 +1,13 @@
-# Производные и одноразовые артефакты проверки — не хранить
-_build/debug.html
-_build/_*.html
-_build/_*.js
-_build/*.png
-_build/*.txt
-_build/*.log
+# Собранный артефакт и временные файлы прогонов (dist/index.html, dist/debug.html,
+# dist/_chk_*.html, скриншоты) — всё это производится сборкой, в репозитории не нужно
+dist/
+
+# Локальный конфиг (Supabase URL/key для разработки на своей машине)
+config/local.json
+
 node_modules/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -87,6 +87,11 @@ function addScore(base, mode) {
       chime();
     }
     S.best = S.score;
+    /* рекорд обновился — просим js6 отвезти его в таблицу лидеров. Отправка
+       умеет сама выдерживать паузу между заявками, знает пороги и честно
+       молчит, если база не подключена: здесь только сигнал «есть чем
+       гордиться» */
+    lbRecord();
   }
   colorDirty = true;
   checkAchievements();
@@ -109,11 +114,15 @@ function checkAchievements() {
   if (!S.ach.a7 && S.score >= 10000) { S.ach.a7 = 1; toast('ДОСТИЖЕНИЕ: ЛЕГЕНДА ЗУДА', '10 000 очков'); sparkle(); chime(); }
 }
 
+/* Локальный рекорд — в localStorage, общий — в таблице лидеров (js6).
+   saveBest дёргается на паузе, рестарте и закрытии страницы, поэтому он же
+   и «последняя миля» отправки: fetch с keepalive уходит даже на pagehide. */
 function saveBest() {
   try {
-    if (S.best > 0) localStorage.setItem('scratch3d_best', String(S.best));
+    if (S.best > 0) localStorage.setItem(String(cfgGet('bestKey', 'scratch3d_best')), String(S.best));
     S.bestSaved = S.best;
   } catch (e) {}
+  lbRecord();
 }
 
 /* --- покраснение в точке касания --- */

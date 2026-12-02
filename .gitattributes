@@ -1,0 +1,21 @@
+# EOL: в репозитории — LF, на checkout тоже LF. Иначе diff'ы скачут между
+# Windows и Linux-раннером Actions, а сборщик вставляет исходники как есть.
+* text=auto eol=lf
+
+# бинарники
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.m4a binary
+*.mp3 binary
+*.wav binary
+
+# явные текстовые (для подсветки и чтобы git не пытался их «свернуть»)
+*.html text eol=lf
+*.js   text eol=lf
+*.css  text eol=lf
+*.json text eol=lf
+*.ps1  text eol=lf
+*.sql  text eol=lf
+*.md   text eol=lf
+*.yml  text eol=lf

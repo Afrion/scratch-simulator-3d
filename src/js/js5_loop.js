@@ -133,6 +133,7 @@ function updateUI() {
     : (S.eventName === 'ice' || S.cold > 0.30 ? '#a8dcff' : (S.eventName ? '#ffc9a8' : ''));
   elStatus.style.opacity = (S.over || gt >= 0 || S.eventName) ? '0.9' : '0.5';
   setVignette(S.overheated ? Math.min(0.4, 0.12 + S.overheat * 0.06) : S.overheat * 0.05);
+  updateWhoHud();            // «ИГРОК: …» под рекордом — функция из js6_meta
   if (chOpen) cheatState();          // панель проверки обновляется тем же тактом
 }
 
@@ -150,14 +151,19 @@ function pauseGame() {
   if (S.phase !== 'play') return;
   S.phase = 'pause';
   rubStop();
-  $('pauseStats').innerHTML = 'Очки: <b>' + S.score + '</b> &nbsp;·&nbsp; Время: <b>' + fmtTime(S.playTime) +
+  /* имя вставляем через textContent: имя игрока приходит из куки и может
+     содержать что угодно, разметка из него строить нельзя */
+  $('pauseStats').innerHTML = 'Игрок: <b id="pauseWho"></b> &nbsp;·&nbsp; Очки: <b>' + S.score +
+    '</b> &nbsp;·&nbsp; Время: <b>' + fmtTime(S.playTime) +
     '</b> &nbsp;·&nbsp; Рекорд: <b>' + S.best + '</b>';
+  var pw = $('pauseWho'); if (pw) pw.textContent = playerName();
   $('pauseMenu').classList.remove('hidden');
   saveBest();
 }
 function resumeGame() {
   if (S.phase !== 'pause') return;
   $('pauseMenu').classList.add('hidden');
+  closeUi();            // помощь/рекорды, из-за которых игра встала, убираем
   S.phase = 'play';
   audioResume();
 }
@@ -205,6 +211,10 @@ function restartGame() {
   toast('НОВЫЙ ЗАХОД', 'чешем дальше');
 }
 function startGame() {
+  /* имя из стартового поля уходит в куку (и в localStorage) до первого
+     начисленного очка: иначе первый рекорд некому приписать */
+  applyNameInput();
+  closeUi();
   audioInit(); audioResume();
   $('startScreen').classList.add('hidden');
   S.phase = 'play';
@@ -348,9 +358,15 @@ function bindInput() {
   dom.addEventListener('touchcancel', function () { S.over = false; lastX = lastY = null; }, { passive: true });
 
   window.addEventListener('keydown', function (e) {
+    /* пока курсор в поле ввода (имя игрока), клавиши принадлежат полю:
+       иначе набор имени открыл бы служебную панель и набрал бы кодовое слово */
+    var tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (cheatFeed(e)) { cheatShow(!chOpen); return; }
     if (e.key === 'Escape') {
-      if (chOpen) cheatShow(false);
+      /* Esc сначала закрывает панель помощи/рекордов, и только потом игру */
+      if (uiOpenId()) closeUi();
+      else if (chOpen) cheatShow(false);
       else if (S.phase === 'play') pauseGame();
       else if (S.phase === 'pause') resumeGame();
     } else if (e.key === 'm' || e.key === 'M' || e.key === 'ь' || e.key === 'Ь') toggleMute();
@@ -536,7 +552,10 @@ function animate() {
 }
 var _spark = new THREE.Vector3();
 
-/* ---------------- BOOT ---------------- */
+/* ---------------- BOOT ----------------
+   IIFE здесь НЕ закрыт: его закрывает js6_meta.js (он идёт последним в
+   склейке). Всё, что касается имени, помощи и таблицы лидеров, стартует
+   в хвосте js6_meta — после этого блока. */
 try {
   initScene();
   bindInput();
@@ -548,4 +567,3 @@ try {
   fatal('Не удалось запустить сцену.<br>' + (err && err.message ? err.message : String(err)));
 }
 
-})();

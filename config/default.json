@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "title": "Scratch Simulator 3D",
+    "version": "1.1.0"
+  },
+
+  "build": {
+    "cdn": [
+      "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js",
+      "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"
+    ],
+    "audio": [
+      { "key": "IGOR", "file": "igor-8.m4a" },
+      { "key": "MEX", "file": "mexican.m4a" },
+      { "key": "JEW", "file": "sasha-you-are-a-jeweler.m4a" }
+    ]
+  },
+
+  "runtime": {
+    "bestKey": "scratch3d_best",
+
+    "player": {
+      "cookie": "s3d_name",
+      "storeKey": "scratch3d_name",
+      "cookieDays": 400,
+      "minLen": 2,
+      "maxLen": 20,
+      "fallback": "АНОН"
+    },
+
+    "leaderboard": {
+      "enabled": true,
+      "provider": "supabase",
+      "url": "",
+      "anonKey": "",
+      "rpcTop": "scores_top",
+      "rpcSubmit": "scores_submit",
+      "top": 25,
+      "timeoutMs": 6000,
+      "retryMs": 5000,
+      "minSubmitMs": 4000,
+      "maxScore": 20000000,
+      "minScore": 50
+    },
+
+    "debug": {
+      "cheatPanel": true
+    }
+  }
+}

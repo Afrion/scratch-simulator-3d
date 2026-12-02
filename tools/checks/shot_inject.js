@@ -1,4 +1,4 @@
-/* временный харнесс для скриншотов — только в _build, в index.html не попадает */
+/* временный харнесс для скриншотов — только в проверках, в сборку не попадает */
 (function () {
   var tries = 0;
   function run() {
@@ -14,7 +14,7 @@
     ['startScreen', 'pauseMenu'].forEach(function (id) {
       var e = document.getElementById(id); if (e) e.style.display = 'none';
     });
-    [].forEach.call(document.querySelectorAll('.hud, #toasts, #muteBtn'), function (e) {
+    [].forEach.call(document.querySelectorAll('.hud, #toasts, #cornerBar'), function (e) {
       e.style.opacity = '0.08';
     });
     document.body.style.background = '#101018';

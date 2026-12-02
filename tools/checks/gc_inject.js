@@ -16,7 +16,7 @@
     var d = window.__DBG, g = window.__GS;
     var el = document.getElementById('startScreen');
     if (el) el.style.display = 'none';
-    [].forEach.call(document.querySelectorAll('.hud, #toasts, #muteBtn'), function (e) {
+    [].forEach.call(document.querySelectorAll('.hud, #toasts, #cornerBar'), function (e) {
       e.style.opacity = '0.08';
     });
     g.phase = 'play';

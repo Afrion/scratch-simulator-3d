@@ -1,0 +1,10 @@
+{
+  "_как_это_работает": "Скопируй файл в config/local.json (он в .gitignore) и впиши адреса Supabase: сборщик наложит local.json поверх config/default.json. То же задают переменные окружения S3D_SUPABASE_URL / S3D_SUPABASE_KEY и секреты Actions SUPABASE_URL / SUPABASE_ANON_KEY. Пока url и anonKey пустые, игра работает полностью локально, а панель РЕКОРДЫ пишет, что сервер не подключён.",
+  "_пример": { "runtime": { "leaderboard": { "url": "https://XXXXXX.supabase.co", "anonKey": "eyJhbGciOi…" } } },
+  "runtime": {
+    "leaderboard": {
+      "url": "",
+      "anonKey": ""
+    }
+  }
+}

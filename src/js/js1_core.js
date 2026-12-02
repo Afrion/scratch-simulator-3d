@@ -2,6 +2,22 @@
 (function () {
 'use strict';
 
+/* ---------------- КОНФИГ ----------------
+   __CFG_JSON__ подставляет сборщик из config/default.json (слоями: файл →
+   переменные окружения S3D_SUPABASE_URL / S3D_SUPABASE_KEY → config/local.json).
+   В страницу попадает только runtime-часть. Читаем через cfgGet с запасным
+   значением: пустой конфиг не должен ломать игру, а отсутствие адресов Supabase
+   означает «таблица лидеров выключена». */
+var CFG = __CFG_JSON__ || {};
+function cfgGet(path, def) {
+  var parts = String(path).split('.'), o = CFG, i;
+  for (i = 0; i < parts.length; i++) {
+    if (!o || typeof o !== 'object' || !(parts[i] in o)) return def;
+    o = o[parts[i]];
+  }
+  return (o === undefined || o === null || o === '') ? def : o;
+}
+
 var $ = function (id) { return document.getElementById(id); };
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function lerp(a, b, t) { return a + (b - a) * t; }
@@ -101,7 +117,10 @@ var S = {
 };
 var COMBO = [1, 2, 3, 5];
 
-try { S.best = parseInt(localStorage.getItem('scratch3d_best') || '0', 10) || 0; } catch (e) { S.best = 0; }
+/* имя игрока живёт в куке (и в localStorage как запасной путь) — его поднимает
+   js6_meta перед первым кадром; здесь только поле состояния */
+S.name = '';
+try { S.best = parseInt(localStorage.getItem(String(cfgGet('bestKey', 'scratch3d_best'))) || '0', 10) || 0; } catch (e) { S.best = 0; }
 
 /* ---------------- AUDIO ----------------
    AU.clip — декодированные встроенные сэмплы (см. CLIP_B64 ниже),
