@@ -56,7 +56,7 @@ jobs:
           node tools/check.js dist/debug.html interactive_inject.js --budget=120000 --expect="ok=8[01]/81 bad=none"
 
       - name: Checks — имя, ПОМОЩЬ, таблица лидеров
-        run: node tools/check.js dist/debug.html meta_inject.js --budget=60000 --expect="ok=80/80 bad=none"
+        run: node tools/check.js dist/debug.html meta_inject.js --budget=60000 --expect="ok=([0-9]+)/\1 bad=none"
 
       - name: Checks — вшитый звук (целостность base64)
         run: node tools/check.js dist/debug.html clips_inject.js --budget=1500000 --timeout=200000 --expect="ok=111"

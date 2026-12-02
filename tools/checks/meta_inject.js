@@ -5,7 +5,7 @@
        сохраняется в куку и в localStorage, восстанавливается из куки,
        применяется при нажатии «НАЧАТЬ ЧЕСАТЬ» и показывается в HUD и в паузе;
      - кнопки ПОМОЩЬ и РЕКОРДЫ живут в углу поверх оверлеев; панель помощи
-       содержит механику (события с шансами, пасхалки, достижения), открытая в
+       содержит только то, как играть (управление, комбо, пасхалки, достижения, таблица лидеров) — про события ни строчки; открытая в
        игре ставит игру на паузу, Esc и крестик закрывают;
      - таблица лидеров: без адресов в конфиге она выключена и честно об этом
        говорит; с адресом игра зовёт правильные RPC (apikey в заголовке,
@@ -57,7 +57,8 @@
       ok(!!$('nameInput'), 'name_input_exists');
       var st = txt('startScreen').replace(/\s+/g, ' ');
       ok(st.length < 320, 'start_no_wall_of_text', st.length);
-      ok(/КАК ТЕБЯ ЗОВАТЬ/.test(st), 'start_asks_name');
+      ok(/КАК ТЕБЯ ЗОВУТ/.test(st), 'start_asks_name');
+      ok(st.indexOf('Имя нужно') < 0, 'start_no_name_explanation', st.length);
       ok(/НАЧАТЬ ЧЕСАТЬ/.test(st), 'start_play_button');
       var cb = getComputedStyle($('cornerBar')).zIndex, ov = getComputedStyle($('startScreen')).zIndex;
       ok(+cb > +ov, 'corner_above_overlay', cb + '/' + ov);
@@ -87,14 +88,20 @@
       d.open('helpScreen');
       var h = txt('helpScreen').replace(/\s+/g, ' ');
       ok(d.uiOpen() === 'helpScreen', 'help_panel_open');
-      ['УПРАВЛЕНИЕ', 'КОМБО', 'СОБЫТИЯ', 'ПАСХАЛКИ', 'ДОСТИЖЕНИЯ', 'ТАБЛИЦА ЛИДЕРОВ'].forEach(function (w) {
+      ['УПРАВЛЕНИЕ', 'КОМБО', 'ПАСХАЛКИ', 'ДОСТИЖЕНИЯ', 'ТАБЛИЦА ЛИДЕРОВ'].forEach(function (w) {
         ok(h.indexOf(w) >= 0, 'help_has_' + w.slice(0, 6));
       });
-      ['35 %', '29 %', '20 %', '10 %', '5 %', '1 %', 'x15', 'x500', 'Сверхзуд', 'Esc'].forEach(function (w) {
+      ['Сверхзуд', 'Esc'].forEach(function (w) {
         ok(h.indexOf(w) >= 0, 'help_has_' + w.replace(/[^a-z0-9]/gi, ''));
       });
+      /* по просьбе игрока про СОБЫТИЯ в помощи ни слова: ни названий, ни шансов,
+         ни множителей — карточка удалена целиком */
+      ['СОБЫТИ', 'Золотое яичко', 'Землетрясение', 'Ледяной', 'Мексиканец', 'Игорь',
+       'ЮВЕЛИР', 'x15', 'x500', '35 %'].forEach(function (w) {
+        ok(h.indexOf(w) < 0, 'help_no_events_' + w.replace(/[^a-z0-9а-яё]/gi, '').slice(0, 8));
+      });
       var cards = document.querySelectorAll('#helpScreen .hCard').length;
-      ok(cards >= 5, 'help_cards', cards);
+      ok(cards >= 4, 'help_cards', cards);
       ok(h.length > 700 && h.length < 6000, 'help_length', h.length);
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       ok(d.uiOpen() === '', 'esc_closes_panel');
