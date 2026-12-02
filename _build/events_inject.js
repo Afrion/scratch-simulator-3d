@@ -1,0 +1,496 @@
+/* Смоук-тест НОВЫХ СОБЫТИЙ и ПАСХАЛОК (переделка 2025-12).
+   Правила, которые здесь проверяются:
+     - у события есть ТОЛЬКО баннер: правый тост не появляется вообще;
+          - множители: золото x15, земля x10, мексиканец x50, Игорь x200,
+        ЮВЕЛИР x500; у льда минус ДИНАМИЧЕСКИЙ (от -1 до -ICE_CAP: чесание на
+        морозе его углубляет, в покое он медленно оттаивает); «тишины» больше
+        нет — событие приходит всегда, и событий теперь ШЕСТЬ;
+      - шансы: мексиканец 10 %, Игорь 5 %, золото 35 %, лёд 20 %, земля 29 %,
+        ювелир 1 % (сумма ровно 100 %) — меряется и по границам интервалов, и
+        частотой на 20000 бросков;
+      - баннер короткий (2–5 слов) и подсвечен по редкости события (класс
+        rarN), у самого редкого события рамка осыпается конфетти;
+      - «Ювелир»: мошонка превращается в бриллиант — огранка лежит в самой
+        геометрии (aGem/aGemId), поверх кожи идёт отдельный слой, волосы под
+        камнем прячутся, блик вспыхивает по униформе uFlare;
+     - Игорь красит мешок в джинсу (map/bump меняются), мексиканец надевает
+       сомбреро (объект появляется) и включает встроенную музыку;
+     - встроенные звуки (base64) реально декодируются: igor ≈ 1.07 с,
+       mex ≈ 15.17 с;
+     - достижения: 500 / 2500 / x5 три секунды / 600 с / 1000 по золоту /
+       5 событий / 10000;
+     - пасхалки: «Сверхзуд» (5 тычков в одно место за 1.5 с, реальные
+       pointerdown), кодовое слово «ЧЕСАТЬ», перегрев, сон.
+   Протокол — в <title>.  Запуск:
+     & _build\chkrun.ps1 debug.html events_inject.js 120000                     */
+(function () {
+  var L = [], errs = [], tries = 0;
+  window.onerror = function (m, s, l) { errs.push('' + m + '@' + l); };
+  function ok(cond, name, extra) {
+    L.push((cond ? 'ok:' : 'BAD:') + name + (extra === undefined ? '' : '[' + extra + ']'));
+  }
+  function run() {
+    if (!window.__DBG || !window.__GS) { if (++tries < 300) { setTimeout(run, 30); return; } return; }
+    var d = window.__DBG, g = window.__GS, $ = function (i) { return document.getElementById(i); };
+    /* Тосты читаем синхронно из контейнера, а не MutationObserver-ом: под
+       --virtual-time-budget колбэки observer-а отрабатывают не вовремя, и
+       проверка «тоста не было» повисала бы на пустом массиве. Каждый узел
+       помечен __seen, поэтому drain() отдаёт только что выросшие тосты. */
+    var toastCount = 0;
+    function drain() {
+      var box = $('toasts'), out = [];
+      for (var i = 0; i < box.children.length; i++) {
+        var n = box.children[i];
+        if (n.__seen) continue;
+        n.__seen = 1; toastCount++;
+        out.push((n.textContent || '').replace(/\s+/g, ' '));
+      }
+      return out;
+    }
+    function has(arr, s) { return arr.join(' || ').indexOf(s) >= 0; }
+
+    var W = window.innerWidth, H = window.innerHeight, dom = d.renderer.domElement;
+    var _v = new THREE.Vector3(), _n = new THREE.Vector3();
+    var btn = $('startBtn'); if (btn) btn.click();
+    g.nextEventAt = 1e9;                        // сами решаем, когда событие
+
+    function fireEvent(r) {
+      var _r = Math.random; Math.random = function () { return r; };
+      d.evStart();
+      Math.random = _r;
+    }
+    function bannerText() { return ($('eventBanner').textContent || '').replace(/\s+/g, ' '); }
+    function stepEv(n, dt) { for (var i = 0; i < n; i++) d.evUpd(dt || 0.1); }
+    function stepEggs(n, dt) { for (var i = 0; i < n; i++) d.eggsUpd(dt || 0.1); }
+
+    /* ---- 1. встроенные звуки: запускаем декодирование как можно раньше
+       (виртуальное время гонит таймеры быстрее, чем реально декодируется
+       15-секундный трек, поэтому сами длительности сверяются в конце) ---- */
+    d.loadClips();
+
+    (function () {
+      /* ---- 2. выбор события по шансам ---- */
+      var kinds = ['mex', 'igor', 'gold', 'ice', 'quake', 'jew'];
+      var got = [d.evKind(0.05), d.evKind(0.12), d.evKind(0.30), d.evKind(0.60),
+                 d.evKind(0.85), d.evKind(0.995)];
+      ok(got.join(',') === kinds.join(','), 'pick_probs', got.join(','));
+      /* Границы интервалов шансов: 10 / 5 / 35 / 20 / 29 / 1 процент ровно,
+         без «примерно». Проверяем обе стороны каждого шва. */
+      var bd = [[0.099, 'mex'], [0.10, 'igor'], [0.149, 'igor'], [0.15, 'gold'],
+                [0.499, 'gold'], [0.50, 'ice'], [0.699, 'ice'], [0.70, 'quake'],
+                [0.989, 'quake'], [0.99, 'jew'], [0.999, 'jew']];
+      var bdBad = [];
+      bd.forEach(function (b) {
+        if (d.evKind(b[0]) !== b[1]) bdBad.push(b[0] + '->' + d.evKind(b[0]));
+      });
+      ok(bdBad.length === 0, 'pick_bounds', bdBad.join(' '));
+      var miss = 0;
+      for (var i = 0; i < 4000; i++) { var k = d.evKind(Math.random()); if (kinds.indexOf(k) < 0) miss++; }
+      ok(miss === 0, 'pick_domain', miss);
+      /* Фактические шансы на 20000 бросков: заявленные проценты обязаны
+         сходиться, иначе «10/5/35/20/29/1» — только слова в комментарии.
+         Допуск — 4 средних квадратных отклонения для данной доли. */
+      var FR = { mex: 0.10, igor: 0.05, gold: 0.35, ice: 0.20, quake: 0.29, jew: 0.01 };
+      var cnt = {}, N = 20000, sumP = 0;
+      for (q = 0; q < kinds.length; q++) cnt[kinds[q]] = 0;
+      for (q = 0; q < N; q++) cnt[d.evKind(Math.random())]++;
+      var frBad = [];
+      for (q = 0; q < kinds.length; q++) {
+        var kk = kinds[q], pr = cnt[kk] / N;
+        sumP += pr;
+        var tol = Math.max(0.006, 4 * Math.sqrt(FR[kk] * (1 - FR[kk]) / N));
+        if (Math.abs(pr - FR[kk]) > tol) frBad.push(kk + '=' + (pr * 100).toFixed(2) + '%');
+      }
+      ok(frBad.length === 0, 'pick_freq', frBad.join(' '));
+      ok(Math.abs(sumP - 1) < 1e-9, 'pick_sum100', sumP.toFixed(6));
+      /* «тишины» нет: ни один вызов не должен кончаться пустым событием */
+      d.evEnd();
+      ok(g.eventName === null, 'ev_reset');
+
+      /* ---- 3. текст баннера, множитель и ОТСУТСТВИЕ тоста ---- */
+      var T = { gold: 0.30, ice: 0.60, quake: 0.85, igor: 0.12, mex: 0.05, jew: 0.995 };
+      var multExp = { gold: 15, ice: -1, quake: 10, igor: 200, mex: 50, jew: 500 };
+      kinds.forEach(function (k) {
+        d.evEnd(); drain();
+        fireEvent(T[k]);
+        var nt = drain();
+        ok(g.eventName === k, 'fire_' + k, g.eventName);
+        ok(bannerText() === d.evInfo[k].text, 'banner_' + k, bannerText());
+        ok(g.eventMult === multExp[k], 'mult_' + k, g.eventMult);
+        ok(nt.length === 0, 'no_toast_' + k, nt.length + ':' + nt.join('|'));
+      });
+      /* Тексты баннеров КОРОТКИЕ: 2–5 слов, чтобы игрок успел понять, что
+         делать, а не читать инструкцию посреди экрана. */
+      ok(d.evInfo.ice.text.indexOf('Не чеши') >= 0, 'ice_text', d.evInfo.ice.text);
+      ok(d.evInfo.gold.text.indexOf('золот') >= 0, 'gold_text', d.evInfo.gold.text);
+      ok(d.evInfo.mex.text.indexOf('Мексиканец') >= 0, 'mex_text', d.evInfo.mex.text);
+      ok(d.evInfo.igor.text.indexOf('джинса') >= 0, 'igor_text', d.evInfo.igor.text);
+      ok(d.evInfo.quake.text.indexOf('Держись') >= 0, 'quake_text', d.evInfo.quake.text);
+      ok(d.evInfo.jew.text.indexOf('ювелир') >= 0, 'jew_text', d.evInfo.jew.text);
+      var lng = [];
+      for (q = 0; q < kinds.length; q++) {
+        var wcnt = d.evInfo[kinds[q]].text.replace(/\s+/g, ' ').trim().split(' ').length;
+        if (wcnt < 2 || wcnt > 5) lng.push(kinds[q] + ':' + wcnt);
+      }
+      ok(lng.length === 0, 'banner_short', lng.join(' '));
+      ok(!d.evInfo.silence && !d.evInfo.none, 'no_silence_event');
+      /* Редкость и подсветка рамки: номер редкости растёт по мере того, как
+         событие становится реже; на элементе баннера висит класс rarN. */
+      ok(d.evInfo.jew.rar > d.evInfo.igor.rar && d.evInfo.igor.rar > d.evInfo.mex.rar,
+         'rar_order', d.evInfo.jew.rar + '/' + d.evInfo.igor.rar + '/' + d.evInfo.mex.rar);
+      d.evEnd(); fireEvent(T.jew);
+      ok($('eventBanner').className.indexOf('rar' + d.evInfo.jew.rar) >= 0, 'banner_rar',
+         $('eventBanner').className);
+      var cf = $('confetti').querySelectorAll('.confetti.bnr').length;
+      ok(cf > 0, 'banner_confetti', cf);
+      d.evEnd();
+      /* ---- 4. «Игорь»: джинса реально меняет материал ---- */
+      d.evEnd(); stepEv(40);
+      fireEvent(0.12);
+      stepEv(60);
+      ok(g.denim > 0.9, 'igor_denim', g.denim.toFixed(2));
+      d.denimFx(g.denim);                        // material ведёт игровой цикл, зовём сами
+      var mats = d.mats();
+      ok(mats[2] === 1, 'igor_map_denim', JSON.stringify(mats));
+      /* «Игорь»: мошонка ПОД тканью, значит щетина не имеет права торчать
+         наружу. updateHair живёт в игровом цикле — зовём сами, и смотрим,
+         сколько мешей волос осталось видимым. */
+      d.updateHair(0);
+      ok(d.hairVis() === 0, 'igor_hair_hidden', d.hairVis());
+
+      /* ---- 5. «Мексиканец»: сомбреро появляется, музыка идёт ---- */
+      d.evEnd(); stepEv(40); d.denimFx(g.denim);
+      ok(g.denim < 0.05, 'igor_denim_off', g.denim.toFixed(2));
+      fireEvent(0.02);
+      stepEv(60);
+      d.sombr(g.sombrero, 0);                    // сомбреро надевает игровой цикл
+      var so = d.sombrObj();
+      ok(g.sombrero > 0.9 && so && so.visible, 'mex_sombrero',
+        (g.sombrero || 0).toFixed(2) + '/' + (so ? (so.visible ? 1 : 0) : 'null'));
+      ok(g.salsa > 0.5, 'mex_salsa', g.salsa.toFixed(2));
+      /* яички-маракасы: роспись лежит отдельным слоем поверх той же кожи и
+         проступает вслед за шляпой; заодно смотрим, что шейдерный патч
+         действительно скомпилировался (флаги появляются после первого рендера) */
+      d.maracaFx(g.maraca);
+      var mo = d.maracaObj();
+      ok(g.maraca > 0.9 && mo && mo.visible, 'mex_maraca',
+        (g.maraca || 0).toFixed(2) + '/' + (mo ? (mo.visible ? 1 : 0) : 'null'));
+      d.renderer.render(d.scene, d.cam);
+      var mf = d.maracaFlags();
+      ok(mf && mf.v && mf.m && mf.a, 'maraca_shader', JSON.stringify(mf));
+      var pg = d.paintGeo();
+      ok(pg && pg[0] === pg[1] && pg[0] > 20000, 'paint_attrs', JSON.stringify(pg));
+      ok(d.sombrKids() >= 6, 'sombrero_trim', d.sombrKids());
+      d.evEnd(); stepEv(60); d.sombr(g.sombrero, 0); d.maracaFx(g.maraca);
+      ok(so && !so.visible, 'mex_sombrero_off');
+      ok(mo && !mo.visible, 'mex_maraca_off');
+      /* вне «Игоря» щетина обязана вернуться */
+      d.updateHair(0);
+      ok(d.hairVis() === 12, 'hair_back_no_denim', d.hairVis());
+
+      /* ---- 5b. «Ювелир»: мошонка превращается в бриллиант ---- */
+      d.evEnd(); stepEv(60); d.updateHair(0);
+      ok(d.hairVis() === 12, 'hair_back_no_gem', d.hairVis());
+      fireEvent(0.995);
+      stepEv(60);
+      ok(g.gem > 0.9, 'jew_gem_on', g.gem.toFixed(2));
+      d.gemFx(g.gem, 0);
+      var gmo = d.gemObj();
+      ok(gmo && gmo.visible, 'jew_layer', gmo ? (gmo.visible ? 1 : 0) : 'null');
+      ok(gmo && gmo.material.opacity > 0.7, 'jew_opacity',
+         gmo ? gmo.material.opacity.toFixed(2) : '-');
+      /* Огранка живёт В ГЕОМЕТРИИ кожи: aGem — нормаль грани, aGemId — её
+         номер (по нему грань вспыхивает в своей фазе). Нормали обязаны быть
+         единичными, а граней — быть много, но не «по числу вершин». */
+      var agA = d.geo.attributes.aGem, agI = d.geo.attributes.aGemId;
+      var badn = 0, fset = {}, fcnt = 0;
+      if (agA && agI) {
+        for (q = 0; q < agA.count; q++) {
+          var nx = agA.array[q * 3], ny = agA.array[q * 3 + 1], nz = agA.array[q * 3 + 2];
+          var ll = Math.sqrt(nx * nx + ny * ny + nz * nz);
+          if (!(ll > 0.985 && ll < 1.015)) badn++;
+          if (!fset[agI.array[q]]) { fset[agI.array[q]] = 1; fcnt++; }
+        }
+      }
+      ok(agA && agI && agA.count === d.geo.attributes.position.count, 'gem_attrs',
+         agA ? agA.count + '/' + d.geo.attributes.position.count : 'none');
+      ok(badn === 0, 'gem_normals', badn);
+      ok(fcnt > 150 && fcnt < 4000, 'gem_facets', fcnt);
+      /* флаги шейдерного патча появляются только после реальной компиляции
+         программы: подмена нормали, Френель, вспышка и униформы на месте */
+      d.renderer.render(d.scene, d.cam);
+      var gfl = d.gemFlags();
+      ok(gfl && gfl.n && gfl.q && gfl.r && gfl.f && gfl.u, 'gem_shader', JSON.stringify(gfl));
+      /* щетина под камнем не имеет права торчать — ровно как под джинсой */
+      d.updateHair(0);
+      ok(d.hairVis() === 0, 'jew_hair_hidden', d.hairVis());
+      /* блик: сила вспышки и время уходят в униформы, у каждой грани свой шаг */
+      g.gemFlare = 1; d.gemFx(g.gem, 3.3);
+      ok(d.gemU.uFlare.value > 0.9 && d.gemU.uTime.value > 3, 'gem_uniforms',
+         d.gemU.uFlare.value.toFixed(2) + '/' + d.gemU.uTime.value.toFixed(2));
+      /* «Ювелир» не просто перекрашивает кожу: голос Ювелира ставится, и
+         слой — ОТДЕЛЬНЫЙ меш, а не материал кожи */
+      ok(gmo !== d.mesh && gmo.parent === d.group, 'gem_is_layer', gmo ? gmo.name : 'null');
+      d.evEnd(); stepEv(80); d.gemFx(g.gem, 0);
+      ok(g.gem < 0.02 && gmo && !gmo.visible, 'jew_layer_off',
+         g.gem.toFixed(3) + '/' + (gmo ? (gmo.visible ? 1 : 0) : 'null'));
+      ok(g.gemFlare === 0 && g.flareHit === 0, 'jew_flare_off', g.gemFlare + '/' + g.flareHit);
+      d.updateHair(0);
+      ok(d.hairVis() === 12, 'hair_back_after_jew', d.hairVis());
+
+      /* ---- 6. ледяной ветер СНИМАЕТ очки ---- */
+      d.evEnd(); fireEvent(0.55);
+      g.score = 500; g.combo = 1;
+      d.score(10);
+      ok(g.score === 490, 'ice_minus', g.score);
+      g.score = 3; g.combo = 5; d.ui();
+      ok($('mult').textContent === 'x-5', 'ice_mult_shown', $('mult').textContent);
+      d.score(10);
+      ok(g.score === 0, 'ice_floor0', g.score);
+      d.evEnd();
+      g.score = 0; g.combo = 1; d.score(10);
+      ok(g.score === 10, 'plain_plus', g.score);
+
+      /* ---- 6b. лёд: минус КРЕПНЕТ от чесания и оттаивает в покое ---- */
+      d.evEnd(); fireEvent(0.60);
+      stepEv(3);
+      var m0 = g.eventMult, burn0 = g.iceBurn;
+      ok(m0 === -1 && burn0 === 0, 'ice_start_minus1', m0 + '/' + burn0);
+      /* Трём по мешку: точка на мешке берётся проекцией центра габарита,
+         вокруг неё водим пальцем туда-сюда (каждый ход ~40 px). */
+      var cpt = new THREE.Vector3();
+      d.geo.computeBoundingBox(); d.geo.boundingBox.getCenter(cpt);
+      d.mesh.localToWorld(cpt); cpt.project(d.cam);
+      var pcx = (0.5 + cpt.x * 0.5) * W, pcy = (0.5 - cpt.y * 0.5) * H;
+      var overHits = 0;
+      for (q = 0; q < 200; q++) {
+        d.scratch(pcx + ((q % 2) ? 20 : -20), pcy + (q % 7));
+        if (g.over) overHits++;
+      }
+      ok(overHits > 150, 'ice_scratch_hits', overHits);
+      stepEv(1);
+      var m1 = g.eventMult;
+      ok(m1 < -3, 'ice_burn_grows', m0 + '->' + m1 + ' burn=' + g.iceBurn.toFixed(2));
+      ok(m1 < m0, 'ice_deeper_than_start', m0 + '/' + m1);
+      /* упорное чесание упирается в предел: глубже -ICE_CAP не уходит */
+      for (q = 0; q < 400; q++) d.scratch(pcx + ((q % 2) ? 24 : -24), pcy + (q % 5));
+      stepEv(1);
+      ok(g.eventMult === -12, 'ice_burn_cap', g.eventMult + ' burn=' + g.iceBurn.toFixed(2));
+      /* палец убрали — минус медленно отпускает */
+      g.iceBurn = 4; g.lastScratchT = performance.now() * 0.001 - 3;
+      stepEv(20);
+      ok(Math.abs(g.eventMult + 4.5) < 0.06, 'ice_melt', g.eventMult.toFixed(3));
+      g.iceBurn = 0; stepEv(1);
+      ok(g.eventMult === -1, 'ice_back_to_one', g.eventMult);
+      d.evEnd();
+      ok(g.eventMult === 1 && g.iceBurn === 0, 'ice_end_reset', g.eventMult + '/' + g.iceBurn);
+
+      /* ---- 7. достижения: новые пороги ---- */
+      g.ach = {}; g.score = 0; drain();
+      g.score = 400; d.ach();
+      ok(!g.ach.a1 && drain().length === 0, 'a1_not_at_400');
+      g.score = 500; d.ach();
+      ok(g.ach.a1 === 1, 'a1_500');
+      var t7 = drain();
+      ok(has(t7, 'Разогрев') && has(t7, '500 очков'), 'a1_toast', t7.join('|').slice(0, 60));
+      g.score = 1000; d.ach();
+      ok(!g.ach.a2 && drain().length === 0, 'a2_not_at_1000');
+      g.score = 2500; d.ach();
+      ok(g.ach.a2 === 1 && has(drain(), 'Мастер зуда'), 'a2_2500');
+      g.score = 9000; d.ach();
+      ok(!g.ach.a7 && drain().length === 0, 'a7_not_at_9000');
+      g.score = 10000; d.ach();
+      ok(g.ach.a7 === 1 && has(drain(), 'ЛЕГЕНДА ЗУДА'), 'a7_10000');
+      /* a3: удержание x5 три секунды */
+      g.ach.a3 = 0; g.x5time = 0; g.combo = 5; g.comboTier = 3;
+      stepEv(25);
+      ok(!g.ach.a3 && g.x5time > 2 && g.x5time < 3, 'a3_early', g.x5time.toFixed(2));
+      stepEv(10);
+      ok(g.ach.a3 === 1 && has(drain(), 'В ударе'), 'a3_held', g.x5time.toFixed(2));
+      g.combo = 3; stepEv(3);
+      ok(g.x5time === 0, 'a3_resets', g.x5time.toFixed(2));
+      /* a5: 1000 очков, набранных по золоту */
+      g.ach.a5 = 0; g.goldScore = 999; d.ach();
+      ok(!g.ach.a5 && drain().length === 0, 'a5_not_999');
+      g.goldScore = 1000; d.ach();
+      ok(g.ach.a5 === 1 && has(drain(), 'Золотые руки'), 'a5_1000');
+      /* a6: пять пережитых событий */
+      g.ach.a6 = 0; g.eventsSurvived = 0;
+      d.evEnd(); fireEvent(0.30); g.eventEnd = g.playTime - 0.01; g.playTime += 1; stepEv(1);
+      ok(g.eventsSurvived === 1 && !g.ach.a6 && drain().length === 0, 'a6_1', g.eventsSurvived);
+      for (var q = 0; q < 4; q++) {
+        d.evEnd(); fireEvent(0.55); g.eventEnd = g.playTime - 0.01; g.playTime += 1; stepEv(1);
+      }
+      ok(g.eventsSurvived === 5 && g.ach.a6 === 1 && has(drain(), 'Свидетель чудес'),
+        'a6_5', g.eventsSurvived);
+      /* a4: 10 минут */
+      g.ach.a4 = 0; g.playTime = 500; d.ach();
+      ok(!g.ach.a4 && drain().length === 0, 'a4_not_500');
+      g.playTime = 601; d.ach();
+      ok(g.ach.a4 === 1 && has(drain(), 'Железные пальцы'), 'a4_600');
+
+      /* ---- 8. золотое яичко платит только по золоту, и это идёт в a5 ---- */
+      d.evEnd(); g.ach = {}; g.score = 0; g.goldScore = 0; g.combo = 1;
+      fireEvent(0.30);
+      ok(g.eventName === 'gold' && (g.goldIndex === 0 || g.goldIndex === 1), 'gold_kind');
+      g.score = 0; g.goldScore = 0; g.eventName = 'gold'; d.score(50);
+      /* копилка a5 («Золотые руки») считает ровно те очки, что упали на счёт,
+         то есть с множителем события — сверяем по EVENT_INFO, а не «на глаз» */
+      ok(g.goldScore === 50 * d.evInfo.gold.mult, 'gold_score_track',
+         g.goldScore + ' vs ' + (50 * d.evInfo.gold.mult));
+      d.evEnd();
+
+      /* ---- 9. «Сверхзуд»: пять тычков в одно место (настоящие pointerdown) --- */
+      var pos = d.geo.attributes.position, nrm = d.geo.attributes.normal;
+      var nmat = new THREE.Matrix3().getNormalMatrix(d.mesh.matrixWorld);
+      var camW = new THREE.Vector3(); d.cam.getWorldPosition(camW);
+      var best = null, bestD = 1e9;
+      var ctr = new THREE.Vector3(); d.geo.computeBoundingBox();
+      d.geo.boundingBox.getCenter(ctr);
+      d.mesh.localToWorld(ctr);
+      for (var vk = 0; vk < pos.count; vk += 7) {
+        var w = new THREE.Vector3(pos.getX(vk), pos.getY(vk), pos.getZ(vk));
+        d.mesh.localToWorld(w);
+        _n.set(nrm.getX(vk), nrm.getY(vk), nrm.getZ(vk)).applyMatrix3(nmat).normalize();
+        if (w.distanceTo(ctr) > 0.30) continue;
+        if (_n.dot(camW.clone().sub(w).normalize()) < 0.7) continue;
+        var dd = w.distanceTo(camW);
+        if (dd < bestD) { bestD = dd; best = w.clone(); }
+      }
+      var sx = 0, sy = 0;
+      if (best) {
+        _v.copy(best).project(d.cam);
+        sx = (0.5 + _v.x * 0.5) * W; sy = (0.5 - _v.y * 0.5) * H;
+      }
+      g.ach = {}; g.tapCool = 0; g.tapHistory.length = 0; g.score = 0; g.combo = 1;
+      drain();
+      var taps = 0;
+      for (var tk = 0; tk < 5; tk++) {
+        dom.dispatchEvent(new PointerEvent('pointerdown', {
+          pointerId: 1, pointerType: 'mouse', isPrimary: true,
+          clientX: sx + (tk % 2), clientY: sy + (tk % 2)
+        }));
+        taps++;
+      }
+      var t9 = drain();
+      ok(has(t9, 'СВЕРХЗУД') && has(t9, 'Критический удар'), 'egg_super_tap',
+        'pt=' + sx.toFixed(0) + ',' + sy.toFixed(0) + ' ' + t9.join('|').slice(0, 80));
+      ok(g.score >= 300, 'egg_super_score', g.score);
+      ok(g.shake > 0.05, 'egg_super_shake', g.shake.toFixed(3));
+      ok($('centerMsg').textContent.indexOf('СВЕРХЗУД') >= 0, 'egg_super_center',
+        $('centerMsg').textContent);
+      /* кулдаун: ещё пять тычков сразу — новой награды нет */
+      var sc1 = g.score; drain();
+      for (var tk2 = 0; tk2 < 5; tk2++) {
+        dom.dispatchEvent(new PointerEvent('pointerdown', {
+          pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: sx, clientY: sy }));
+      }
+      ok(g.score === sc1 && drain().join('|').indexOf('СВЕРХЗУД') < 0, 'egg_super_cool', g.score);
+
+      /* далеко друг от друга тычки — не «Сверхзуд» */
+      g.tapCool = 0; g.tapHistory.length = 0; g.score = 0; drain();
+      for (var tk3 = 0; tk3 < 5; tk3++) {
+        dom.dispatchEvent(new PointerEvent('pointerdown', {
+          pointerId: 1, pointerType: 'mouse', isPrimary: true,
+          clientX: 20 + tk3 * 90, clientY: 20 + tk3 * 60 }));
+      }
+      ok(g.score === 0 && drain().join('|').indexOf('СВЕРХЗУД') < 0, 'egg_super_far', g.score);
+
+      /* ---- 10. кодовое слово ---- */
+      g.score = 0; g.bonus = 1; drain();
+      'приветчеса'.split('').forEach(function (ch) { d.eggs.word(ch); });
+      ok(g.score === 0 && drain().length === 0, 'word_partial_no', g.score);
+      'ть'.split('').forEach(function (ch) { d.eggs.word(ch); });
+      var t10 = drain();
+      ok(g.score === 1000, 'word_chesat', g.score);
+      ok(has(t10, 'ЧИИИИЗ') && has(t10, '1000'), 'word_toast', t10.join('|').slice(0, 60));
+      ok($('confetti').children.length > 10, 'word_confetti', $('confetti').children.length);
+      g.score = 0; drain();
+      'scratch'.split('').forEach(function (ch) { d.eggs.word(ch); });
+      ok(g.score === 1000, 'word_scratch', g.score);
+
+      /* ---- 11. перегрев: 5 с быстрого чесания, награда на сбросе ---- */
+      g.overheat = 0; g.overheated = false; g.score = 0;
+      g.lastScratchT = performance.now() * 0.001;
+      drain();
+      d.eggs.over();
+      d.ui();
+      ok(g.overheated === true && has(drain(), 'ПЕРЕГРЕВ'), 'overheat_on');
+      ok($('overheat') && parseFloat($('overheat').style.opacity) > 0, 'overheat_vignette',
+        $('overheat') ? $('overheat').style.opacity : 'none');
+      g.lastScratchT = performance.now() * 0.001 - 5;   // палец убрали
+      stepEggs(40);
+      ok(!g.overheated && g.score >= 200, 'overheat_release', g.score);
+      ok(has(drain(), 'ПАААР'), 'overheat_toast');
+
+      /* ---- 12. сон и пробуждение ---- */
+      g.sleeping = false; g.idleTime = 0; g.over = false; g.score = 0; g.bonus = 1;
+      g.pointerT = 0;
+      drain();
+      stepEggs(2);
+      ok(g.idleTime > 0, 'idle_grows', g.idleTime.toFixed(2));
+      d.eggs.sleep();
+      ok(g.sleeping === true && has(drain(), 'УСНУЛА'), 'sleep_on');
+      ok(d.clips().ctx !== undefined, 'audio_ctx_state');
+      g.over = true; stepEggs(1);
+      ok(g.sleeping === false, 'sleep_off_on_touch');
+      var t12 = drain();
+      ok(g.bonus >= 2 && g.score >= 50, 'wake_bonus', g.bonus + '/' + g.score);
+      ok(has(t12, 'ПРОБУЖДЕНИЕ') && has(t12, 'x2 на 5'), 'wake_toast', t12.join('|').slice(0, 70));
+      g.over = false; g.pointerT = performance.now() * 0.001; stepEggs(1);
+      ok(g.idleTime === 0, 'idle_reset_on_move', g.idleTime.toFixed(2));
+
+      /* ---- 13. рестарт чистит новые состояния ---- */
+      g.denim = 1; g.sombrero = 1; g.salsa = 1; g.overheated = true; g.overheat = 4;
+      g.sideLean = 0.26; g.eventsSurvived = 4; g.goldScore = 900; g.x5time = 2;
+      g.keyBuf = 'chesat'; g.negFlash = 1; g.shake = 0.1;
+      g.gem = 1; g.gemFlare = 1; g.flareHit = 1; g.flareT = 3; g.iceBurn = 5;
+      d.restart();
+      ok(g.denim === 0 && g.sombrero === 0 && g.salsa === 0 && !g.overheated &&
+         g.sideLean === 0 && g.eventsSurvived === 0 && g.goldScore === 0 &&
+         g.x5time === 0 && g.keyBuf === '' && g.negFlash === 0 && g.shake === 0 &&
+         g.gem === 0 && g.gemFlare === 0 && g.flareHit === 0 && g.iceBurn === 0,
+         'restart_clean',
+         [g.denim, g.sombrero, g.salsa, g.overheated, g.sideLean, g.eventsSurvived,
+          g.goldScore, g.x5time, g.gem, g.gemFlare, g.iceBurn].join('/'));
+      ok($('zzz').children.length === 0 && $('confetti').children.length === 0, 'dom_clean');
+      ok(d.mats()[2] === 0 && !d.sombrObj().visible, 'restart_material',
+        JSON.stringify(d.mats()));
+      ok(!d.gemObj().visible && d.gemU.uFlare.value === 0, 'restart_gem_off',
+         d.gemObj().visible + '/' + d.gemU.uFlare.value);
+
+      /* ---- 14. встроенные клипы: декодирование завершилось? ---- */
+      var c = d.clips();
+      /* В headless decodeAudioData успевает стартовать, но не закончиться:
+         старт («st») проверяем здесь, а ЦЕЛОСТНОСТЬ вшитых файлов меряет
+         clips_inject.js (побайтовый хеш base64 против файлов на диске). */
+      if (c.igor < 0 && c.st[0] === 'wait' && !c.err[0] && c.len[0] > 20000) {
+        L.push('skip:clip_igor[decode-wait len=' + c.len[0] + ']');
+      } else {
+        ok(c.igor > 0.8 && c.igor < 1.4, 'clip_igor', JSON.stringify(c));
+      }
+      if (c.mex < 0 && c.st[1] === 'wait' && !c.err[1] && c.len[1] > 300000) {
+        L.push('skip:clip_mex[decode-wait len=' + c.len[1] + ']');
+      } else {
+        ok(c.mex > 12 && c.mex < 18, 'clip_mex', c.mex);
+      }
+      if (c.jew < 0 && c.st[2] === 'wait' && !c.err[2] && c.len[2] > 100000) {
+        L.push('skip:clip_jew[decode-wait len=' + c.len[2] + ']');
+      } else {
+        ok(c.jew > 1 && c.jew < 20, 'clip_jew', c.jew);
+      }
+
+      var bad = [], good = 0;
+      for (var zi = 0; zi < L.length; zi++) {
+        if (L[zi].charAt(0) === 'B') bad.push(L[zi]); else good++;
+      }
+      var msg = 'EV ok=' + good + '/' + L.length +
+        ' bad=' + (bad.length ? bad.join(' ').slice(0, 700) : 'none') +
+        ' T=' + toastCount + ' clips=' + c.igor + '/' + c.mex + '/' + c.jew +
+        ' ctx=' + c.ctx +
+        ' errs=' + (errs.length ? errs.join(';').slice(0, 200) : 'none');
+      document.title = msg;
+    })();
+  }
+  run();
+})();

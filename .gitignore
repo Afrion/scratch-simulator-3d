@@ -1,0 +1,8 @@
+# Производные и одноразовые артефакты проверки — не хранить
+_build/debug.html
+_build/_*.html
+_build/_*.js
+_build/*.png
+_build/*.txt
+_build/*.log
+node_modules/
