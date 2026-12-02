@@ -1,0 +1,65 @@
+name: Release
+
+# Публикация игры на GitHub Pages: сборка → смоук-тест → коммит dist/ в ветку
+# gh-pages. Pages должен быть включён для ветки gh-pages (Settings → Pages).
+#
+# Секреты (опциональны, без них игра публикуется с ВЫКЛЮЧЕННОЙ таблицей
+# лидеров — панель пишет, что адреса не заполнены):
+#   SUPABASE_URL       — https://<проект>.supabase.co
+#   SUPABASE_ANON_KEY  — публичный anon key (он и так в коде страницы)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # Сначала смоук на сборке БЕЗ ключей: боевой прогон игры набирает очки,
+      # и с настоящими ключами он записал бы рекорд «АНОН» в реальную таблицу.
+      - name: Build + smoke (без Supabase)
+        run: |
+          node tools/build.js
+          node tools/check.js dist/index.html rel_inject.js
+
+      - name: Build (боевая артефакт с конфигом из секретов)
+        run: node tools/build.js
+        env:
+          S3D_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          S3D_SUPABASE_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+
+      - name: Проверить, что конфиг уехал в страницу
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+        run: |
+          if [ -n "$SUPABASE_URL" ]; then
+            grep -q "$SUPABASE_URL" dist/index.html && echo "leaderboard: ON"
+          else
+            echo "leaderboard: OFF (секреты SUPABASE_URL/SUPABASE_ANON_KEY не заданы)"
+          fi
+          ls -l dist
+
+      - name: Публикация в gh-pages
+        run: |
+          cd dist
+          git init -q
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "release ${GITHUB_SHA:0:7}"
+          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            HEAD:refs/heads/gh-pages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

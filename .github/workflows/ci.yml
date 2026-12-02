@@ -1,0 +1,64 @@
+name: CI
+
+# Проверка до релиза: собираем игру и прогоняем её в headless Chrome.
+# Пуш в main, pull request и ручной запуск.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Chrome
+        run: |
+          which google-chrome-stable || which chromium || which chromium-browser
+          google-chrome-stable --version || chromium --version
+
+      - name: Build (без Supabase — таблица лидеров просто скрыта)
+        run: node tools/build.js
+
+      - name: Smoke — боевая сборка
+        run: node tools/check.js dist/index.html rel_inject.js
+
+      - name: Build debug
+        run: node tools/build.js --debug
+
+      - name: Checks — консоль/NaN, волосы, стоимость кадра
+        run: |
+          node tools/check.js dist/debug.html err_inject.js
+          node tools/check.js dist/debug.html hair_check_inject.js
+          node tools/check.js dist/debug.html perf_inject.js
+
+      - name: Checks — геймплей и события
+        run: |
+          node tools/check.js dist/debug.html gold_score_inject.js
+          node tools/check.js dist/debug.html quake_inject.js
+          node tools/check.js dist/debug.html jewel_inject.js --budget=30000
+          node tools/check.js dist/debug.html events_inject.js --budget=120000
+          node tools/check.js dist/debug.html interactive_inject.js --budget=120000
+
+      - name: Checks — имя, ПОМОЩЬ, таблица лидеров
+        run: node tools/check.js dist/debug.html meta_inject.js --budget=60000
+
+      - name: Checks — вшитый звук (целостность base64)
+        run: node tools/check.js dist/debug.html clips_inject.js --budget=1500000 --timeout=200000
+
+      - name: Артефакт
+        uses: actions/upload-artifact@v4
+        with:
+          name: scratch-simulator-3d
+          path: dist/index.html
+          if-no-files-found: error
