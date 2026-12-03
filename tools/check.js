@@ -90,6 +90,15 @@ fs.writeFileSync(tmp, src.replace('</body>', '<script>\n' + inj + '\n</script>\n
 const chrome = chromeBin();
 if (!chrome) { console.log('NO CHROME: поставь Chrome или задай CHROME_BIN'); fs.unlinkSync(tmp); process.exit(1); }
 
+/* В Actions падающая проверка обязана оставить заголовок инжекта в аннотации:
+   логи Actions без токена не читаются (403), а аннотации видны в UI и через API.
+   Без этого красная проверка оставляет только «exit code 1» и непонятно, ЧТО
+   именно не так — а заголовок инжекта и есть её результат. */
+function annotate(msg) {
+  if (process.env.GITHUB_ACTIONS !== 'true') return;
+  console.log('::error::' + String(msg).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A'));
+}
+
 /* Прогон по http://127.0.0.1, а не по file://: на file:// браузер не даёт
    куки, а кука с именем игрока — часть игры. Файловый режим остаётся через
    --file (для отладки). */
@@ -106,6 +115,14 @@ const cargs = ['--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev
   '--proxy-bypass-list=127.0.0.1;localhost',
   '--virtual-time-budget=' + budget];
 if (autoplay) cargs.push('--autoplay-policy=no-user-gesture-required');
+/* --size=ШхВ, по умолчанию 1280,720. Размер окна по умолчанию в headless Chrome
+   зависит от платформы и версии, а проверки интерактива завязаны на экран:
+   вершины проецируются в пиксели, «палец» ходит кругом в пикселях. Без явного
+   окна один и тот же тест на машине разработчика и в Actions видит разную
+   картинку — gold_score_inject на маленьком окне краснел именно так. */
+const size = arg('size', '1280,720');
+if (!/^[0-9]+,[0-9]+$/.test(size)) { console.log('SIZE: нужно --size=1280,720, а не ' + size); process.exit(1); }
+cargs.push('--window-size=' + size);
 /* реальный таймаут Chrome: без него зависшая страница держит прогон вечно.
    По умолчанию — бюджет + минута, audrun/clips зовут с явным значением */
 cargs.push('--timeout=' + (timeout > 0 ? timeout : budget + 60000));
@@ -138,6 +155,7 @@ function finish(url, srv) {
     const m = /<title>([^<]*)<\/title>/.exec(dom);
     if (!m) {
       console.log('NO TITLE; exit=' + code + ' bytes=' + dom.length + (err ? ' stderr=' + err.slice(0, 300) : ''));
+      annotate(injArg + ': страница не написала заголовок; exit=' + code + ' bytes=' + dom.length);
       process.exit(1);
     }
     const title = m[1];
@@ -150,9 +168,17 @@ function finish(url, srv) {
       let re = null;
       try { re = new RegExp(expect); } catch (e) {
         console.log('EXPECT: неверная регулярка: ' + e.message);
+        annotate(injArg + ': неверная регулярка в --expect: ' + e.message);
         process.exit(1);
       }
-      if (!re.test(title)) { console.log('EXPECT FAIL: /' + expect + '/ не найден'); process.exit(1); }
+      if (!re.test(title)) {
+        console.log('EXPECT FAIL: /' + expect + '/ не найден');
+        /* В Actions заголовок падает в аннотацию: логи без токена не читаются
+           (403), а аннотации видны в UI и в API — иначе красная проверка
+           оставляет только «Process completed with exit code 1». */
+        annotate(injArg + ': /' + expect + '/ не найден | TITLE: ' + title);
+        process.exit(1);
+      }
       console.log('EXPECT ok');
     }
     process.exit(0);
