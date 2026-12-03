@@ -112,6 +112,9 @@ var DEPT0 = FORM.depT[0];
 function formDep(v) {
   var p = FORM.depT, i = 2;
   if (v <= DEPT0) return FORM.dep * p[1];
+  /* верх профиля: без этой ветки i уходит за конец массива, v1 = undefined и
+     вся геометрия выше v=1 рассыпается в NaN (у formHalf такой гейт есть) */
+  if (v >= 1) return FORM.dep * p[p.length - 1];
   while (i < p.length && v > p[i]) i += 2;
   var v0 = p[i - 2], f0 = p[i - 1], v1 = p[i], f1 = p[i + 1];
   return FORM.dep * (f0 + (f1 - f0) * ((v - v0) / (v1 - v0)));

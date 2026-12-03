@@ -16,9 +16,15 @@ http.createServer((req, res) => {
   let f = decodeURIComponent(req.url.split('?')[0]);
   if (f === '/' || f === '/index.html') f = '/' + which;
   const fp = p.join(root, f);
-  if (!fp.startsWith(root) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) {
+  /* проверка выхода из dist(): startsWith(root) пропускает соседние папки с тем же
+     префиксом имени (../dist_old/), поэтому сверяем относительный путь */
+  const rel = p.relative(root, fp);
+  if (!rel || rel.startsWith('..' + p.sep) || rel === '..' || p.isAbsolute(rel) ||
+      !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('404 ' + f); return;
   }
   res.writeHead(200, { 'Content-Type': TYPES[p.extname(fp)] || 'application/octet-stream' });
   fs.createReadStream(fp).pipe(res);
-}).listen(port, () => console.log('serving ' + root + '/' + which + ' on http://localhost:' + port + '/'));
+/* ТОЛЬКО loopback: в dist/ лежат debug.html и _chk_*.html с отладочными хуками,
+   их не должна видеть вся локальная сеть. */
+}).listen(port, '127.0.0.1', () => console.log('serving ' + root + '/' + which + ' on http://127.0.0.1:' + port + '/'));

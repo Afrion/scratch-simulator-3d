@@ -83,7 +83,10 @@ function addScore(base, mode) {
   if (S.score > S.best) {
     if (S.best > 0 && !S.newRecordShown) {
       S.newRecordShown = true;
-      toast('НОВЫЙ РЕКОРД', 'Прежний: ' + S.bestSaved);
+      /* прежний рекорд — это S.best ДО перезаписи: bestSaved заполняется только
+         в saveBest (пауза/рестарт/закрытие), а при первом побитии в сессии оно
+         ещё undefined, и тост говорил «Прежний: undefined» */
+      toast('НОВЫЙ РЕКОРД', 'Прежний: ' + S.best);
       chime();
     }
     S.best = S.score;

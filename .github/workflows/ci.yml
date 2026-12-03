@@ -35,6 +35,24 @@ jobs:
       - name: Build (без Supabase — таблица лидеров просто скрыта)
         run: node tools/build.js
 
+      # Отладочные хуки обязаны остаться в debug-сборке: попади они в боевой
+      # артефакт — любой посетитель получит доступ к внутренностям игры.
+      - name: Боевой артефакт без отладочных хуков
+        run: |
+          if grep -q '__DBG\|__GS' dist/index.html; then
+            echo "dist/index.html содержит отладочные хуки (__DBG/__GS)"; exit 1
+          fi
+          echo "debug hooks: off"
+
+      # Чит-панель в боевой сборке = накрутка общей таблицы лидеров одним кликом,
+      # поэтому проверка, что конфиг её запрещает, должна быть в CI, а не в памяти.
+      - name: Чит-панель выключена в боевой сборке
+        run: |
+          if grep -q '"cheatPanel":true' dist/index.html; then
+            echo "в боевой сборке включена чит-панель (runtime.debug.cheatPanel)"; exit 1
+          fi
+          echo "cheatPanel: off"
+
       - name: Smoke — боевая сборка
         run: node tools/check.js dist/index.html rel_inject.js --expect="errs=none.*canvas=1"
 
@@ -55,8 +73,11 @@ jobs:
           node tools/check.js dist/debug.html events_inject.js --budget=120000 --expect="ok=127/127 bad=none"
           node tools/check.js dist/debug.html interactive_inject.js --budget=120000 --expect="ok=8[01]/81 bad=none"
 
+      # ok=82/82 фиксировано, а не обратным списком ok=([0-9]+)/\1: шаблон с \1
+      # принимает и пустой прогон ok=0/0, то есть CI был бы зелёным, если бы
+      # проверка внутри инжекта вообще не дошла до своих проверок.
       - name: Checks — имя, ПОМОЩЬ, таблица лидеров
-        run: node tools/check.js dist/debug.html meta_inject.js --budget=60000 --expect="ok=([0-9]+)/\1 bad=none"
+        run: node tools/check.js dist/debug.html meta_inject.js --budget=60000 --expect="ok=82/82 bad=none"
 
       - name: Checks — вшитый звук (целостность base64)
         run: node tools/check.js dist/debug.html clips_inject.js --budget=1500000 --timeout=200000 --expect="ok=111"

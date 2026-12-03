@@ -238,7 +238,14 @@ var CH_FALLBACK = { c: 'KeyC', h: 'KeyH', e: 'KeyE', a: 'KeyA', t: 'KeyT',
                     'с': 'KeyC', 'р': 'KeyH', 'у': 'KeyE', 'ф': 'KeyA', 'е': 'KeyT' };
 var chBuf = [], chOpen = false, chLast = 0;
 
+/* Чит-панель — инструмент разработки, а не фича: она даёт +1000 очков и
+   форсирует события, а очки уходят в общую таблицу лидеров. Поэтому панель
+   включается ТОЛЬКО если конфиг явно разрешил (runtime.debug.cheatPanel;
+   в config/default.json стоит false, --debug-сборка ставит true сама). */
+function cheatEnabled() { return cfgGet('debug.cheatPanel', false) === true; }
+
 function cheatShow(on) {
+  if (!cheatEnabled()) return false;
   var panel = $('cheat');
   if (!panel) return;
   chOpen = !!on;
@@ -254,6 +261,7 @@ function cheatShow(on) {
 }
 /* Возвращает true, если комбинация только что сложилась. */
 function cheatFeed(e) {
+  if (!cheatEnabled()) return false;
   if (e.ctrlKey || e.metaKey || e.altKey) { chBuf.length = 0; return false; }
   var T = nowS();
   if (T - chLast > 2.5) chBuf.length = 0;       // длинная пауза — начинаем сначала
@@ -280,6 +288,7 @@ function cheatState() {
     ' · камень ' + S.gem.toFixed(2) + ' · минус ' + S.iceBurn.toFixed(1);
 }
 function bindCheat() {
+  if (!cheatEnabled()) return;
   var panel = $('cheat');
   if (!panel) return;
   var boxEv = $('cheatEvents'), boxEg = $('cheatEggs'), boxMs = $('cheatMisc');

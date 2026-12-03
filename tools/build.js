@@ -53,6 +53,10 @@ const full = deepMerge(deepMerge(cfg, { runtime: env }), local || {});
 
 /* В страницу уходит meta + runtime: сборочное (cdn, список звука) странице не нужно. */
 const runtime = deepMerge({ meta: (full.meta || {}) }, full.runtime || {});
+/* Чит-панель — инструмент разработки. Боевая сборка обязана строить её ВЫКЛЮЧЕННОЙ
+   (иначе любой посетитель крутит очки в общей таблице лидеров), а --debug включает
+   её автоматически: возиться с config/local.json ради отладки не нужно. */
+if (debug) runtime.debug = deepMerge(runtime.debug || {}, { cheatPanel: true });
 
 /* ---------------- исходники ---------------- */
 const headRaw = fs.readFileSync(p.join(SRC, 'shell_head.html'), 'utf8');

@@ -47,11 +47,29 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
         run: |
           if [ -n "$SUPABASE_URL" ]; then
-            grep -q "$SUPABASE_URL" dist/index.html && echo "leaderboard: ON"
+            # -qF: URL сверяется как строка, а не как регулярка (в адресе есть точки),
+            # и отсутствие адреса обязано валить публикацию, а не печатать пустоту.
+            grep -qF "$SUPABASE_URL" dist/index.html || { echo "адрес Supabase не попал в артефакт"; exit 1; }
+            echo "leaderboard: ON"
           else
             echo "leaderboard: OFF (секреты SUPABASE_URL/SUPABASE_ANON_KEY не заданы)"
           fi
           ls -l dist
+
+      # Именно ЭТА сборка (с ключами) идёт на Pages, значит смоук обязана проходить
+      # она, а не предыдущая без ключей: конфиг мог испортить страницу.
+      - name: Смоук боевого артефакта с секретом
+        run: node tools/check.js dist/index.html rel_inject.js --expect="errs=none.*canvas=1"
+
+      - name: Артефакт чист (без отладочных хуков и чит-панели)
+        run: |
+          if grep -q '__DBG\|__GS' dist/index.html; then
+            echo "dist/index.html содержит отладочные хуки (__DBG/__GS)"; exit 1
+          fi
+          if grep -q '"cheatPanel":true' dist/index.html; then
+            echo "в боевой сборке включена чит-панель (runtime.debug.cheatPanel)"; exit 1
+          fi
+          echo "debug hooks: off, cheatPanel: off"
 
       - name: Публикация в gh-pages
         run: |
@@ -59,7 +77,9 @@ jobs:
           git init -q
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
+          # НЕ git add -A: в dist/ лежат производственные файлы (debug.html, _chk_*.html,
+          # shot_*.png), на gh-pages им не место — публикуем только саму игру.
+          git add -f index.html .nojekyll
           git commit -q -m "release ${GITHUB_SHA:0:7}"
           git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
             HEAD:refs/heads/gh-pages

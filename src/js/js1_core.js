@@ -10,12 +10,20 @@
    означает «таблица лидеров выключена». */
 var CFG = __CFG_JSON__ || {};
 function cfgGet(path, def) {
+  /* В страницу сборщик кладёт {meta, runtime} (см. tools/build.js), а все
+     настраиваемые значения игры — player.*, leaderboard.*, bestKey, debug.* —
+     лежат ВНУТРИ runtime. Поэтому не-`meta`/не-`runtime` пути считаем от
+     runtime-ветки: иначе cfgGet('player.minLen') гарантированно промахивается
+     и всегда возвращает дефолт кода, а config/local.json молча игнорируется. */
   var parts = String(path).split('.'), o = CFG, i;
+  if (parts[0] !== 'meta' && parts[0] !== 'runtime') o = (CFG && CFG.runtime) || {};
   for (i = 0; i < parts.length; i++) {
-    if (!o || typeof o !== 'object' || !(parts[i] in o)) return def;
+    /* только собственное поле: `in` затягивает унаследованное (cfgGet('meta.toString')
+       вернул бы нативную функцию вместо запасного значения) */
+    if (!o || typeof o !== 'object' || !Object.prototype.hasOwnProperty.call(o, parts[i])) return def;
     o = o[parts[i]];
   }
-  return (o === undefined || o === null || o === '') ? def : o;
+  return (o === undefined || o === null || o === '' || typeof o === 'function') ? def : o;
 }
 
 var $ = function (id) { return document.getElementById(id); };
