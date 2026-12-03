@@ -76,13 +76,23 @@ jobs:
           node tools/check.js dist/debug.html hair_check_inject.js --expect="n=265.*nan=0"
           node tools/check.js dist/debug.html perf_inject.js --expect="hairs=265 placed=265 capacity=265"
 
-      - name: Checks — геймплей и события
-        run: |
-          node tools/check.js dist/debug.html gold_score_inject.js --expect="ok=1 eq=1.*errs=none"
-          node tools/check.js dist/debug.html quake_inject.js --expect="nan=0 errs=none"
-          node tools/check.js dist/debug.html jewel_inject.js --budget=30000 --expect="ok=13/13"
-          node tools/check.js dist/debug.html events_inject.js --budget=120000 --expect="ok=127/127 bad=none"
-          node tools/check.js dist/debug.html interactive_inject.js --budget=120000 --expect="ok=8[01]/81 bad=none"
+      # Каждый прогон — отдельным шагом: в одном блоке из пяти команд видно только
+      # «exit code 1», и непонятно, какой именно прогон покраснел (а логи Actions без
+      # токена не читаются). По одному шагу на проверку — имя падения видно в UI и в API.
+      - name: Checks — золотое яичко
+        run: node tools/check.js dist/debug.html gold_score_inject.js --expect="ok=1 eq=1.*errs=none"
+
+      - name: Checks — физика «землетрясения»
+        run: node tools/check.js dist/debug.html quake_inject.js --expect="nan=0 errs=none"
+
+      - name: Checks — «Ювелир» и бриллиант
+        run: node tools/check.js dist/debug.html jewel_inject.js --budget=30000 --expect="ok=13/13"
+
+      - name: Checks — события, шансы, достижения
+        run: node tools/check.js dist/debug.html events_inject.js --budget=120000 --expect="ok=127/127 bad=none"
+
+      - name: Checks — весь интерактив
+        run: node tools/check.js dist/debug.html interactive_inject.js --budget=120000 --expect="ok=8[01]/81 bad=none"
 
       # ok=82/82 фиксировано, а не обратным списком ok=([0-9]+)/\1: шаблон с \1
       # принимает и пустой прогон ok=0/0, то есть CI был бы зелёным, если бы
