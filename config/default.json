@@ -1,6 +1,5 @@
 {
   "meta": {
-    "title": "Scratch Simulator 3D",
     "version": "1.2.0"
   },
 
@@ -32,7 +31,6 @@
 
     "leaderboard": {
       "enabled": true,
-      "provider": "supabase",
       "url": "",
       "anonKey": "",
       "rpcTop": "scores_top",
@@ -41,7 +39,6 @@
       "bestSyncMs": 15000,
       "top": 25,
       "timeoutMs": 6000,
-      "retryMs": 5000,
       "minSubmitMs": 4000,
       "maxScore": 20000000,
       "minScore": 50
