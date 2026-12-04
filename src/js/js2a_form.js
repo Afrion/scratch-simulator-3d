@@ -181,7 +181,8 @@ var RUGMODE = 0;
 var RUGDARK = 0;
 /* Средняя борозда между яичками: amp — глубина (юниты), wF/wB — угловая
    полуширина спереди/сзади (радианы), dark — насколько затемнять впадину
-   в color-карте (AO). Подбирается зондом _build/probe_cleft.js. */
+   в color-карте (AO). Значения подобраны по скриншотам:
+   `pwsh tools/ps1/shot.ps1 close`. */
 var CLEFT = { amp: 0.150, dark: 1.95, wF: 0.29, wB: 0.32 };
 function rugae(u, x, y, z, out) {
   var v = (y - FORM.y0) / FORM.H;

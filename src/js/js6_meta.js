@@ -17,8 +17,8 @@ if (typeof CFG === 'undefined') CFG = {};
 var LB_DEF = {
   enabled: true, url: '', anonKey: '',
   rpcTop: 'scores_top', rpcSubmit: 'scores_submit', rpcBest: 'scores_best',
-  top: 25, timeoutMs: 6000, retryMs: 5000, minSubmitMs: 4000, bestSyncMs: 15000,
-  minScore: 50, maxScore: 5000000
+  top: 25, timeoutMs: 6000, minSubmitMs: 4000, bestSyncMs: 15000,
+  minScore: 50, maxScore: 20000000
 };
 
 /* ---------------- кука и localStorage ---------------- */

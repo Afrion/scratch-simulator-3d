@@ -1,5 +1,5 @@
 /* ---------------- GAMEPLAY ---------------- */
-var colorDirty = true, uiTick = 0, uiAcc = 0, frames = 0, fpsAcc = 0, colorThrottle = 0;
+var colorDirty = true, uiAcc = 0, frames = 0, fpsAcc = 0, colorThrottle = 0;
 /* последнее состояние цвета, которое реально легло на мешок — по нему
    решаем, нужен ли ещё перекрас (см. animate в js5) */
 var colorSeen = { cold: -1, itch: -1, gold: -1, score: -1, denim: -1 };
@@ -499,16 +499,15 @@ function startEvent(kind) {
     }
     netPush(WOB.body, rand(-1.2, 1.2), rand(-1.2, 1.2), rand(-1.2, 1.2));
   } else if (kind === 'igor') {
-    /* Игорь: сверху играет встроенный голос (игорь-8.m4a, base64 в файле),
+    /* Игорь: сверху играет голос файлом рядом со страницей (media/igor-8.m4a),
        джинса натягивается со звуком задранной молнии */
     igorVoice(); denimRip();
     centerMsg('Игорь, чеши лучше!', 2600);
   } else if (kind === 'jew') {
     /* «Ювелир» (1%): мошонка превращается в бриллиант — гранёный слой
        поверх той же кожи (buildGem в js2), а не подмена текстуры. Сверху
-       играет встроенный голос (sasha-you-are-a-jeweler.m4a, base64 в
-       файле). Конфетти осыпает рамку баннера: это rar 4, самое редкое
-       событие в игре. */
+       играет голос файлом (media/sasha-you-are-a-jeweler.m4a). Конфетти
+       осыпает рамку баннера: это rar 4, самое редкое событие в игре. */
     S.flareT = 0.25; S.flareHit = 0;
     jewelerTune();
   } else {

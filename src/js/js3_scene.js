@@ -495,9 +495,8 @@ function updateHair(t) {
   }
   for (v = 0; v < hairMeshes.length; v++) hairMeshes[v].mesh.instanceMatrix.needsUpdate = true;
 }
-var UPV = new THREE.Vector3(0, 1, 0);
-var _dummy = new THREE.Object3D(), _dirv = new THREE.Vector3(), _twq = new THREE.Quaternion();
-var _ax = new THREE.Vector3(), _az = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _hq = new THREE.Quaternion();
+var _dummy = new THREE.Object3D(), _dirv = new THREE.Vector3();
+var _ax = new THREE.Vector3(), _az = new THREE.Vector3(), _m4 = new THREE.Matrix4();
 var _lcam = new THREE.Vector3();
 var _slotOf = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1];
 

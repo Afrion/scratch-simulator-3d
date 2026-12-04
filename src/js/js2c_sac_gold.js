@@ -7,7 +7,6 @@ var BASE_SKIN = new THREE.Color(0xffffff);   // весь тон несёт ко�
 var SKIN_RED = new THREE.Color(0xd99a8c);
 var SKIN_CRIMSON = new THREE.Color(0xc97d70);
 var LOBE_TINT = new THREE.Color(0xf3e2d8);
-var GOLD = new THREE.Color(0xffd96a);
 var IRRIT_RED = new THREE.Color(0xcf6a58);
 var COLD_SKIN = new THREE.Color(0x4d648f);   // спавшаяся кожа: серо-голубой
 
@@ -30,7 +29,7 @@ var COLD = {
 
 /* ---------------- ЗОЛОТОЕ ЯИЧКО -----------------------------------------
    Раньше «золото» было просто подмешиванием жёлтого в цвет вершин
-   (GOLD 0xffd96a). Жёлтая краска — это не золото. У золота нет
+   (0xffd96a). Жёлтая краска — это не золото. У золота нет
    диффузной составляющей: весь его цвет даёт зеркальный блеск, то есть
    ОТРАЖЕНИЕ окружения. Без отражений металл выглядит тёмным, а с одной
    лишь подкраской — жёлтым пластилином.
@@ -481,7 +480,7 @@ function buildGold() {
                'vec4 diffuseColor = vec4( diffuse, opacity * vGoldMask );');
     /* Признаки того, что вставка состоялась: если Three когда-нибудь сменит
        текст чанка, молча «слетит» только прозрачность, и золото накроет
-       весь мешок. Проверяем это в харнессе (_build/gc_inject.js). */
+       весь мешок. Проверяем это прогоном tools/checks/gc_inject.js. */
     goldMat.userData.shaderFlags = {
       v: sh.vertexShader.indexOf('vGoldMask = aGold') >= 0,
       f: sh.fragmentShader.indexOf('opacity * vGoldMask') >= 0
