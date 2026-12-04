@@ -1,0 +1,121 @@
+# Мета и интерфейс: имя, кука, рекорд, таблица лидеров, панели, чит-панель
+
+Читать перед правкой `src/js/js6_meta.js`, `src/js/js5_loop.js` (панели, HUD, чит),
+`src/shell_head.html`, `src/hud.css`, `config/default.json` (`runtime.player`,
+`runtime.leaderboard`, `runtime.bestKey`), `supabase/schema.sql`.
+
+Правка HUD = правка `src/shell_head.html`, `src/hud.css` **и** `js5_loop.js`/`js6_meta.js`
+одновременно; все id интерфейса объявлены в `src/shell_head.html`, доступ через `$('id')`.
+
+## Порядок IIFE и хвост js6
+
+`(function () {` открывает `js1_core.js`, закрывает `js6_meta.js` (`})();` есть ТОЛЬКО в
+конце `js6_meta.js`, в `js5_loop.js` его нет). Хвост `js6_meta.js` — инициализация меты:
+`S.name = loadPlayerName(); updateWhoHud(); bindMetaUi();`, затем блок
+`if (lbEnabled() && lbConfigured()) { LB.sent = -1; if (playerNameSet()) lbMineBest(); }`
+(при известном имени сразу тянем личный рекорд из базы) и в конце `lbRenderNote();`.
+Функции хуков видны через hoisting, поэтому `js4_game.js` законно зовёт `lbRecord()`
+из `js6_meta.js`.
+
+## Имя игрока (`js6_meta.js`)
+
+Хранится дважды: кука `runtime.player.cookie` (`s3d_name`, `path=/; SameSite=Lax`,
+`cookieDays` дней) и зеркало `localStorage[runtime.player.storeKey]` (на `file://` куки
+нет, без зеркала имя терялся бы). Порядок восстановления: кука → localStorage → `fallback`
+(«АНОН»).
+
+- `cleanName()` обязан совпадать с классом имени в `supabase/schema.sql:77`
+  (`^[[:alpha:][:digit:] ._-]+$`): 2..`maxLen` знаков, буква/цифра **любого** алфавита
+  плюс пробел/`.`/`_`/`-`. Режется БЕЛЫМ списком
+  `NAME_BAD = new RegExp('[^\\p{L}\\p{N} ._\\-]', 'gu')` (ES2018 в `try/catch`: без
+  поддержки откат на ASCII), поэтому `—`, `№`, эмодзи, `«»`, `’` до базы не доезжают —
+  иначе клиент пропускает, а база отвечает `bad name: chars`.
+- Порядок замен важен: табуляция/перевод строки/`\v\f`/NEL/`\u2028\u2029` → обычный пробел
+  (иначе «ИванПетров»), прочие управляющие и невидимки → пустота.
+  Меняешь границу — меняй в обоих местах (клиент и `schema.sql`).
+- В DOM имя уходит ТОЛЬКО через `textContent` (`updateWhoHud`, пауза, строки таблицы) —
+  `innerHTML` с именем запрещён (`names_not_markup`).
+- `setPlayerName()` пишет куку, зеркало, оба поля ввода и сбрасывает `LB.sent`, `LB.best`
+  и флаги тоста.
+
+## Панели интерфейса
+
+Оверлеи списком `UI_PANELS` (`helpScreen`, `lbScreen`); `openUi(id)` открытую в игре
+панель ставит игру на паузу, `closeUi()` закрывает, Esc в `js5_loop.js` сначала закрывает
+панель и только потом паузу. Кнопки — в `#cornerBar` (правый нижний угол, `z-index` выше
+любого оверлея), новую панель добавлять в три места: DOM в `src/shell_head.html`, стили в
+`src/hud.css`, id в `UI_PANELS`.
+
+## Описание игры
+
+Живёт ТОЛЬКО в панели ПОМОЩЬ (`#helpScreen` в `src/shell_head.html`). На стартовом экране
+стены текста быть не должно (проверка `start_no_wall_of_text`, < 320 знаков) и пояснять,
+«зачем нужно имя», запрещено (`start_no_name_explanation`); поле подписано
+«КАК ТЕБЯ ЗОВУТ» — проверка `start_asks_name` ищет именно эту форму. В помощи — только
+как играть: управление, комбо и очки, пасхалки, достижения, имя и таблица лидеров.
+Про СОБЫТИЯ там нет ни строчки (ловят `help_no_events_*` в `meta_inject.js`).
+
+## Чит-панель
+
+`#cheat` в `src/shell_head.html`, `cheatShow`/`cheatFeed`/`bindCheat` в `js5_loop.js`;
+включается ТОЛЬКО при `runtime.debug.cheatPanel === true`: в `config/default.json` стоит
+`false`, а `node tools/build.js --debug` сам ставит `true`. Весь код панели обёрнут в гейт
+`cheatEnabled()` — подключать её безусловно запрещено: кнопка «+1000 очков» это
+`addScore(1000, 2)` → `lbRecord()`, то есть рекорд уходит в общую таблицу Supabase, а
+хоткеи `c-h-e-a-t` печатаются и с поля имени на стартовом экране. CI и релиз проверяют
+артефакт на `"cheatPanel":true` и на `window.__DBG`.
+
+## Рекорд
+
+Живёт в `localStorage[CFG.runtime.bestKey]` (`scratch3d_best`, ключ через
+`cfgGet('bestKey', …)`) и при новом рекорде уходит в базу (`lbRecord()` в `js6_meta.js`,
+зовёт `addScore`/`saveBest`). Но **цифра из localStorage — не источник правды**, если
+таблица подключена: на boot, на старте захода и при смене имени игра спрашивает личный
+рекорд у базы — `lbMineBest()` (RPC `rpcBest` = `scores_best`, при 404 штатный второй
+запрос `GET {url}/rest/v1/scores?select=score,player&player_key=eq.<key>&limit=1`,
+троттлинг `bestSyncMs`) — и `applyRemoteBest()` подтягивает кэш: `S.best`, localStorage
+и `LB.best`. Без этого на телефоне с пустым localStorage каждая сотня очков объявлялась
+рекордом, хотя в базе лежали тысячи.
+
+- Все шлюзы («это рекорд?», «отправлять ли?») считают по `Math.max(LB.sent, LB.best)`.
+- При побитом рекорде `addScore` ставит **только флаг** `S.recordPending` (и
+  `S.recordPrev`), сам тост «НОВЫЙ РЕКОРД» печатает `flushRecordToast(force)`
+  (`js4_game.js`): ровно один раз за заход (`S.newRecordShown`) и только когда чесание
+  кончилось — палец в покое `REC_QUIET = 1.6` с (проверка из `animate`) либо
+  принудительно из `pauseGame`/`restartGame`. Спамить тостом посреди чесания запрещено:
+  это держат `rec_no_toast_while_scratching` / `rec_toast_once` и тест в
+  `tests/score.test.js`.
+
+## Таблица лидеров (`lb*` в `js6_meta.js`)
+
+Считается подключённой, только если `runtime.leaderboard.url` похож на `http(s)://…` и
+`anonKey` длиннее 10 символов (`lbConfigured()`); иначе сетевых вызовов нет вовсе, а
+панель пишет, что адреса не заполнены.
+
+- Три вызова: `POST {url}/rest/v1/rpc/{rpcTop}`, `.../{rpcBest}` (`scores_best`) и
+  `.../{rpcSubmit}` (`scores_submit`) с `apikey` и `Authorization: Bearer`,
+  `keepalive: true` (отправка при закрытии вкладки), таймаут `timeoutMs`.
+- При 404 на `rpcBest` (схему не перезалили) работает запасной
+  `GET {url}/rest/v1/scores?select=score,player&player_key=eq.<ключ>&limit=1`.
+  Чтобы он не отвечал `401 / 42501`, на таблице обязан быть `grant select ... to anon`:
+  политика RLS прав не даёт (подробности — `docs/agents/pitfalls.md`).
+- Отправка — ТОЛЬКО при новом личном рекорде: `lbRecord()` зовут `addScore` и `saveBest`
+  (js4), шлюз `minSubmitMs`, повтор той же цифры не шлётся, ухудшить отправленное нельзя.
+- Личный рекорд базы живёт в `LB.best` (−1 = ещё не спрашивали) и подтягивается на boot,
+  на старте захода и после смены имени; `saveBestLocal()` пишет только локально.
+- Ответ базы рисуется построчно через `textContent`, своя строка — класс `.me`;
+  примечание панели говорит, сколько раз рекорд ушёл в таблицу (`LB.posted`) и почему он
+  не ушёл (`LB.bestErr`).
+- Границы `minScore`/`maxScore`/длина имени обязаны совпадать с `supabase/schema.sql` —
+  править в двух местах.
+- В CI смоук боевой сборки собирается БЕЗ ключей (см. `release.yml`), иначе прогон
+  запишет рекорд «АНОН» в настоящую таблицу.
+
+## Проверки
+
+`meta_inject.js` — 127 проверок имени/куки, панелей ПОМОЩЬ и РЕКОРДЫ и разговора с
+таблицей лидеров (сеть подменена стабом `window.fetch`: важны URL, заголовки, тело и
+отрисовка; плюс личный рекорд из базы и политика тоста «НОВЫЙ РЕКОРД»),
+`ui_inject.js` — скриншот интерфейса (старт с полем имени, ПОМОЩЬ, РЕКОРДЫ, режим
+`__PANEL__`). Команды и ожидаемые `<title>` — `docs/agents/checks.md`; хуки меты —
+`docs/agents/debug-hooks.md`.

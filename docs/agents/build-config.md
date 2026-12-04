@@ -1,0 +1,106 @@
+# Сборка, конфиг, укладка голоса
+
+Читать перед правкой `tools/build.js`, `config/*`, `src/shell_head.html`, `src/hud.css`
+и перед любым «почему в артефакте нет/есть X».
+
+## Порядок склейки и артефакт
+
+```
+js1_core.js, js2a_form.js, js2b_phys.js, js2c_sac_gold.js, js2d_cover.js,
+js2e_sombrero.js, js3_scene.js, js4_game.js, js5_loop.js, js6_meta.js
+```
+
+Порядок задан массивом `files` в `tools/build.js` и менять его нельзя: все файлы
+склеиваются в **один** IIFE, переменные верхнего уровня (`S`, `CFG`, `W`, `FORM`, `CM`,
+`WOB`, `TEST`, `AU`, `hairData`, …) общие на все файлы. `js1_core.js` открывает
+`(function () {`, `js6_meta.js` закрывает `})();` — из-за этого `node --check` по
+отдельным файлам легитимно падает, валидация только через сборку и `tools/check.js`.
+
+`js2a..js2e` — разрезанный прежний `js2_body.js` (самого файла в репозитории уже нет):
+границы строго по старым баннерам секций, порядок = порядок в файле.
+
+Новые глобалы вводить аккуратно: после склейки они окажутся в одной области видимости, и
+коллизия видна только после сборки.
+
+## Команды
+
+```
+node tools/build.js            # → dist/index.html + копия dist/media/*.m4a
+node tools/build.js --debug    # → dist/debug.html: window.__DBG, window.__GS
+                               #   и runtime.debug.cheatPanel = true
+```
+
+Сборщик печатает **ЧИСЛО СИМВОЛОВ**, а не байт: кириллица в комментариях в UTF-8 идёт
+по 2 байта. Ориентиры: `dist/index.html` ≈ 283 КБ символов (≈ 341 КБ на диске),
+`dist/debug.html` ≈ 348 КБ на диске.
+
+Сборка детерминированна: `src/js/js1_core..js6_meta` + `src/shell_head.html` +
+`src/hud.css` дают байт-в-байт тот же `dist/index.html` — при чисто LF рабочем дереве
+(см. `pitfalls.md`). Если после правки исходников артефакт не пересобран, изменения в
+игре не видны. `dist/` целиком в `.gitignore`, вручную не правится; `dist/debug.html`
+тоже производный — `tools/check.js` соберёт его сам.
+
+Артефакты прогонов (`dist/_chk_*.html`, `dist/shot_*.png`, `dist/_any_*.html`,
+`dist/_gc_*.html`) — временные, в репозиторий не попадают. На Pages обязан уезжать
+весь `dist/` (страница без `media/` = тишина).
+
+## Конфиг
+
+`tools/build.js` читает `config/default.json`, поверх накладываются переменные окружения
+`S3D_SUPABASE_URL` / `S3D_SUPABASE_KEY`, поверх — `config/local.json` (в `.gitignore`;
+образец `config/local.example.json` с пустыми `url`/`anonKey`).
+
+В страницу уходит **ТОЛЬКО** `meta` + `runtime` (сборочные пути туда не едут), одним
+токеном `__CFG_JSON__`. Игра читает через `cfgGet('a.b', def)` (`js1_core.js`), пустая
+строка = «не задано».
+
+- Пути `cfgGet` считаются **от runtime-ветки**: `cfgGet('player.minLen')`,
+  `cfgGet('bestKey')`, `cfgGet('leaderboard.url')` — это `runtime.player.minLen` и т. д.;
+  от корня работают только `meta.…` и явный `runtime.…` (`build.*` странице не нужен).
+- Сравнение идёт по собственным полям (`hasOwnProperty`), иначе путь вроде `meta.toString`
+  возвращает нативную функцию вместо дефолта.
+- Всё настраиваемое живёт в `config/default.json`, а не в коде. Ключи: `meta.title`,
+  `meta.version`, `build.cdn`, `build.audio` + `build.audioDir`/`build.audioInline`,
+  `runtime.bestKey` (`scratch3d_best`), `runtime.player` (`cookie`, `storeKey`,
+  `cookieDays`, `minLen`, `maxLen`, `fallback`), `runtime.leaderboard` (`url`, `anonKey`,
+  `rpcTop`/`rpcBest`/`rpcSubmit`, `top`, `timeoutMs`, `retryMs`, `minSubmitMs`,
+  `bestSyncMs`, `minScore` = 50, `maxScore` = 20000000), `runtime.debug.cheatPanel`.
+- Ключи Supabase в исходники не вписывать: для разработки — `config/local.json` или
+  `S3D_SUPABASE_URL` / `S3D_SUPABASE_KEY`; для релиза — секреты Actions. Без адреса
+  Supabase `lbConfigured()` возвращает false и сетевых запросов нет вовсе — это штатный
+  режим, а не поломка.
+- Лог сборки печатает `supabase=on|off` и версию: это и есть проверка, что конфиг уехал.
+  В `build.*` (пути и режимы сборки) в артефакте быть не должно.
+
+## Голоса: файлы или base64
+
+Список файлов берётся из `build.audio` в конфиге (`[{key:'IGOR', file:'igor-8.m4a'}, …]`).
+
+- По умолчанию (`build.audioInline: false`, `build.audioDir: "media"`) сборщик
+  **копирует** файл в `dist/media/<имя>` и тут же сверяет копию побайтово (расхождение
+  роняет сборку), а токены `__AUDIO_URL_IGOR__` / `__AUDIO_URL_MEX__` /
+  `__AUDIO_URL_JEW__` получают относительный путь `media/<имя>`.
+- При `build.audioInline: true` файлы уходят в base64 в токены `__AUDIO_IGOR__` /
+  `__AUDIO_MEX__` / `__AUDIO_JEW__` (`CLIP_B64` в `js1_core.js`) — страница живёт одна,
+  но весит ~990 КБ.
+- Игра сначала смотрит в `CLIP_B64`, нет — качает `CLIP_URL` через `fetch` с
+  `credentials: 'same-origin'`. Нет файла — пустой токен и предупреждение в логе; звук
+  молчит, игра не падает. Чужих доменов для звука быть не должно: на Pages `media/`
+  рядом со страницей, потому CORS не мешает.
+- Логи сборки печатают `audio=files:media/IGOR=media/igor-8.m4a(18322B) …`; `ci.yml` и
+  `release.yml` сверяют `cmp audio/<файл> dist/media/<файл>`.
+
+Синтез и проверка звука чесания — `docs/agents/audio.md`.
+
+## CDN, CSS, маркеры
+
+- **CSS** вставляется маркером `/*__HUD_CSS__*/` в `src/shell_head.html`, **CDN**-теги —
+  массивом `build.cdn` (`three@r128` + `examples/js/controls/OrbitControls.js`, глобал
+  `THREE.OrbitControls`). Сборщик падает, если маркеров нет. Не переводить на ES-модули
+  и не менять версию CDN без правки API.
+- Сборщик сам падает, если в артефакте остался не подставленный токен (`__AUDIO_`,
+  `__CFG_JSON__`, `__HUD_CSS__`) — в комментариях их быть не должно.
+- Хуки из `tools/debug_hooks.js` вставляются перед строкой `bindInput();`; сборщик
+  падает, если эта строка пропала. В `dist/index.html` хуков быть не должно.
+- Все id интерфейса объявлены в `src/shell_head.html`; правка HUD = правка
+  `src/shell_head.html`, `src/hud.css` **и** `js5_loop.js`/`js6_meta.js` одновременно.
