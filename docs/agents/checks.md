@@ -158,7 +158,7 @@ URL, заголовки, тело и отрисовка, а не ответ Supa
 pwsh tools/ps1/audrun.ps1 audio_inject.js         # звук чесания (офлайн-рендер трения)
 pwsh tools/ps1/audrun.ps1 audio_inject.js 200000 120000 debug.html "?old=1"   # старый рецепт
 pwsh tools/ps1/audrun.ps1 audio_inject.js 120000 240000 debug.html "?denim=1" # кожа vs деним
-pwsh tools/ps1/shot.ps1 front            # виды: front|side|back|close|left|top|bottom|under|playA|playB [dist] [inject]
+pwsh tools/ps1/shot.ps1 front            # виды: front|side|back|close|left|top|bottom|under|playA|playB [camDist] [inject]
 pwsh tools/ps1/shotgc.ps1 gold           # события: gold|gold0|ice|igor|mex|quake|jew|none "x,y,z,tx,ty,tz" out.png
 pwsh tools/ps1/shotany.ps1 dist/index.html release_inject.js "0,0.15,3.0" out.png
 pwsh tools/ps1/shotany.ps1 dist/index.html ui_inject.js "0,0.15,3.0" shot_ui_start.png off no start "1280,800"

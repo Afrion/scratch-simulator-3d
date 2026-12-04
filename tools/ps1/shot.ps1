@@ -1,22 +1,22 @@
-﻿# Скриншот вида игры в headless Chrome.
-# Использование: pwsh tools/ps1/shot.ps1 front|side|back|close|left|top|bottom|under|playA|playB [dist] [inject]
-param([string]$view = 'front', [double]$dist = 3.2, [string]$inject = 'shot_inject.js')
+# Скриншот вида игры в headless Chrome.
+# Использование: pwsh tools/ps1/shot.ps1 front|side|back|close|left|top|bottom|under|playA|playB [camDist] [inject]
+param([string]$view = 'front', [double]$camDist = 3.2, [string]$inject = 'shot_inject.js')
 . (Join-Path $PSScriptRoot '_common.ps1')
 node (Join-Path $TOOLS 'build.js') --debug | Out-Null
 $src = Get-Content (Join-Path $DIST 'debug.html') -Raw -Encoding UTF8
 $inj = Get-Content (Resolve-Inject $inject) -Raw -Encoding UTF8
 $pos = switch ($view) {
-  'front' { "0,0.15,$dist" }
-  'side'  { "$dist,0.15,0" }
-  'back'  { "0,0.15,-$dist" }
-  'left'  { "-$dist,0.15,0" }
+  'front' { "0,0.15,$camDist" }
+  'side'  { "$camDist,0.15,0" }
+  'back'  { "0,0.15,-$camDist" }
+  'left'  { "-$camDist,0.15,0" }
   'close' { "0,0.2,1.9" }
-  'top'   { "0,$dist,0.001" }
-  'bottom' { "0,-$($dist * 0.94),$($dist * 0.34)" }
-  'under'  { "0,-$($dist * 0.997),$($dist * 0.078)" }
+  'top'   { "0,$camDist,0.001" }
+  'bottom' { "0,-$($camDist * 0.94),$($camDist * 0.34)" }
+  'under'  { "0,-$($camDist * 0.997),$($camDist * 0.078)" }
   'playA' { "0,0.05,3.0,0,-0.10,0" }
   'playB' { "0,0.05,2.6,0,-0.15,0" }
-  default { "0,0.15,$dist" }
+  default { "0,0.15,$camDist" }
 }
 $inj = $inj.Replace('__POS__', $pos)
 $tag = ($inject -replace '\.js$', '')
