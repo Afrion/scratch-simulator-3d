@@ -10,7 +10,10 @@
 
 Если `scores_best` в базе нет (не перезалили схему) — игра получает `404` и читает
 строку напрямую через PostgREST: `GET {url}/rest/v1/scores?select=score,player&player_key=eq.<имя>&limit=1`
-(`select` открыт политикой RLS). Это запасный путь, он работает и со старой схемой.
+(`select` открыт политикой RLS **и** явным `grant select on public.scores to anon` в
+конце `schema.sql`). Это запасный путь, он работает и со старой схемой — но только если
+право SELECT выдано: политика RLS строки лишь фильтрует, права на таблицу она не даёт,
+без GRANT прямой GET отвечает `401` с `42501 permission denied for table scores`.
 
 Заголовки: `apikey`, `Authorization: Bearer <anon key>`, `Content-Type: application/json`.
 Игровая сторона живёт в `src/js/js6_meta.js`, настройки — в `config/default.json`
@@ -41,7 +44,8 @@
 
 - `scores` — по одной строке на имя (ключ — имя в нижнем регистре), хранит лучший
   результат, время лучшей сессии и дату.
-- RLS: `select` открыт всем; `insert/update/delete` напрямую **запрещены**.
+- RLS и права: `select` открыт всем (политика RLS **плюс** явный `grant select to anon`),
+  `insert/update/delete` напрямую **запрещены** — запись только через RPC.
 - `scores_top(p_limit)` — строки по убыванию очков + ранг (одинаковые очки = одинаковое
   место), лимит ограничен 1..100.
 - `scores_best(p_player)` — личный рекорд одного имени: очки, время сессии и место.

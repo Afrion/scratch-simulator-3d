@@ -61,9 +61,9 @@ node tools/serve.js 8731        # http://127.0.0.1:8731 — живой брау�
 ## Настройка таблицы лидеров
 
 1. Создать проект на [supabase.com](https://supabase.com), открыть **SQL Editor** и
-   выполнить `supabase/schema.sql`. Создадутся таблица `scores`, политики RLS и три
-   RPC-функции: `scores_top(p_limit)`, `scores_best(p_player)` и
-   `scores_submit(p_player, p_score, p_seconds)`.
+   выполнить `supabase/schema.sql`. Создадутся таблица `scores`, политика RLS на чтение,
+   право `select` для `anon` и три RPC-функции: `scores_top(p_limit)`,
+   `scores_best(p_player)` и `scores_submit(p_player, p_score, p_seconds)`.
 2. Settings → API: скопировать **Project URL** и **anon public key**.
 3. Прописать их — на выбор:
    - в `config/default.json` (`runtime.leaderboard.url` / `anonKey`) — для публичной

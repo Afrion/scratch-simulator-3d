@@ -143,3 +143,9 @@ grant execute on function public.scores_top(integer)    to anon, authenticated;
 grant execute on function public.scores_best(text)     to anon, authenticated;
 grant execute on function public.scores_submit(text, bigint, integer) to anon, authenticated;
 revoke insert, update, delete on public.scores from anon, authenticated;
+-- Право SELECT на таблицу даём ЯВНО. Политика RLS выше только фильтрует строки,
+-- она не выдаёт права на таблицу: без этого GRANT прямой запрос PostgREST
+-- (запасной путь клиента, когда RPC scores_best ещё не залита) отвечает
+-- 401 / 42501 «permission denied for table scores». Чтение публичное, а запись
+-- по-прежнему только через scores_submit(): INSERT/UPDATE/DELETE отозваны выше.
+grant select on public.scores to anon, authenticated;
