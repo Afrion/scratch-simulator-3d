@@ -1,4 +1,4 @@
-/* «Золотое яичко» (js4_game.js scratchMove + js2_body.js goldMaskAt):
+/* «Золотое яичко» (js4_game.js scratchMove + js2c_sac_gold.js goldMaskAt):
    засчёт только по маске доли, порог GOLD_TOUCH, «мимо»-пиксели не переносятся.
    scratchMove вызывается НАСТОЯЩЕЙ функцией игры; стабится только окружение
    (камера/луч/мешок), которого в Node нет. */

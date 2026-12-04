@@ -20,11 +20,14 @@ const SRC = p.join(ROOT, 'src');
 const DIST = p.join(ROOT, 'dist');
 const debug = process.argv.indexOf('--debug') >= 0;
 
-/* Порядок склейки менять нельзя: js1..js6 сливаются в ОДИН IIFE, и переменные
+/* Порядок склейки менять нельзя: файлы сливаются в ОДИН IIFE, и переменные
    верхнего уровня (S, CFG, W, FORM, CM, WOB, TEST, AU, hairData, …) общие.
-   js1_core открывает IIFE, js6_meta закрывает. */
-const files = ['js1_core.js', 'js2_body.js', 'js3_scene.js', 'js4_game.js',
-               'js5_loop.js', 'js6_meta.js'];
+   js1_core открывает IIFE, js6_meta закрывает. js2a..js2e — разрезанный
+   js2_body: форма / физика / сетка доли+золото / слои (маракасы, камень, деним) /
+   сомбреро. Границы — по старым баннерам секций, порядок = порядок в файле. */
+const files = ['js1_core.js',
+               'js2a_form.js', 'js2b_phys.js', 'js2c_sac_gold.js', 'js2d_cover.js', 'js2e_sombrero.js',
+               'js3_scene.js', 'js4_game.js', 'js5_loop.js', 'js6_meta.js'];
 
 /* ---------------- конфиг ---------------- */
 function readJson(f, optional) {

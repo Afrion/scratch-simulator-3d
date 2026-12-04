@@ -1,4 +1,4 @@
-/* Константы и профиль формы (js2_body.js): CM, FORM.H, formHalf / formDep.
+/* Константы и профиль формы (js2a_form.js): CM, FORM.H, formHalf / formDep.
    THREE в unit-тесте — стаб, но эти функции THREE не зовут: считаем честно. */
 'use strict';
 const H = require('../tools/test.js');
