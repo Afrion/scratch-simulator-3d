@@ -146,7 +146,9 @@ node tools/build.js --debug    # → dist/debug.html с window.__DBG и window._
 логе; звук молчит, игра не падает. Чужих доменов для звука быть не должно: на Pages
 `media/` рядом со страницей, потому CORS не мешает. Логи сборки печатают
 `audio=files:media/IGOR=media/igor-8.m4a(18322B) …`; `ci.yml` и `release.yml` сверяют
-`cmp audio/<файл> dist/media/<файл>` и запрещают токен `__AUDIO` в артефакте.
+`cmp audio/<файл> dist/media/<файл>`; сборщик сам падает, если в артефакте остался не
+подставленный токен (`__AUDIO_`, `__CFG_JSON__`, `__HUD_CSS__`) — в комментариях их быть
+не должно.
 
 **CSS** вставляется маркером `/*__HUD_CSS__*/` в `src/shell_head.html`, **CDN**-теги —
 массивом `build.cdn`. Сборщик падает, если маркеров нет.
@@ -213,10 +215,9 @@ pwsh tools/ps1/shot.ps1 front            # виды: front|side|back|close|left|
 pwsh tools/ps1/shotgc.ps1 gold           # события: gold|gold0|ice|igor|mex|quake|jew|none "x,y,z,tx,ty,tz" out.png
 pwsh tools/ps1/shotany.ps1 dist/index.html release_inject.js "0,0.15,3.0" out.png
 pwsh tools/ps1/shotany.ps1 dist/index.html ui_inject.js "0,0.15,3.0" shot_ui_start.png off no start "1280,800"
-pwsh tools/ps1/shotany.ps1 dist/index.html ui_inject.js "0,0.15,3.0" shot_ui_help.png  off no help  "1280,900"
 pwsh tools/ps1/shotany.ps1 dist/index.html ui_inject.js "0,0.15,3.0" shot_ui_lb.png    off no lb    "1280,800"
-#   интерфейс: старт с полем имени, панель ПОМОЩЬ (прокручивается), панель РЕКОРДЫ;
-#   7-й параметр — режим ui_inject, 8-й — размер окна (панель помощи длинная)
+#   интерфейс: старт с полем имени, панель ПОМОЩЬ (прокручивается, окно 1280,900),
+#   панель РЕКОРДЫ; 7-й параметр — режим ui_inject, 8-й — размер окна
 ```
 
 `--budget=…` (в обёртках `.ps1` — 3-й параметр) — `--virtual-time-budget` в мс: тесту

@@ -129,6 +129,12 @@ if (debug) {
 
 const cdn = (((full.build && full.build.cdn) || []).map(u => '<script src="' + u + '"></script>')).join('\n');
 const out = head + '\n' + cdn + '\n<script>\n' + js + '\n</script>\n</body>\n</html>\n';
+/* Не подставленный токен сборки в артефакте = битая страница: без пути к media
+   голос молчит, без конфига нет таблицы лидеров. Ловим здесь, а не только
+   grep'ом в Actions; в комментарий токен вписывать нельзя — он и там «виден». */
+for (const tok of ['__AUDIO_', '__CFG_JSON__', '__HUD_CSS__']) {
+  if (out.indexOf(tok) >= 0) throw new Error('в артефакте остался токен сборки ' + tok);
+}
 if (!fs.existsSync(DIST)) fs.mkdirSync(DIST, { recursive: true });
 const target = debug ? p.join(DIST, 'debug.html') : p.join(DIST, 'index.html');
 fs.writeFileSync(target, out);
