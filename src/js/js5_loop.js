@@ -137,6 +137,14 @@ function updateUI() {
   if (chOpen) cheatState();          // панель проверки обновляется тем же тактом
 }
 
+/* Рекорд в двух местах сразу: счётчик в HUD и строчка на стартовом экране.
+   Нужна, когда значение прилетело из таблицы лидеров (js6) — стартовый экран
+   к тому моменту уже нарисован, и без этого на нём висел бы устаревший ноль. */
+function refreshBestHud() {
+  if (elBest) elBest.textContent = 'РЕКОРД: ' + S.best;
+  if (elStartBest) elStartBest.textContent = 'ЛУЧШИЙ РЕЗУЛЬТАТ: ' + S.best;
+}
+
 /* ---------------- PAUSE / RESTART ---------------- */
 function setMuted(m) {
   AU.muted = m;
@@ -151,6 +159,9 @@ function pauseGame() {
   if (S.phase !== 'play') return;
   S.phase = 'pause';
   rubStop();
+  /* рекорд сообщаем до того, как покажем статистику паузы: игрок мог выйти
+     из чесания прямо в паузу, и тост он тогда не увидел бы вовсе */
+  flushRecordToast(true);
   /* имя вставляем через textContent: имя игрока приходит из куки и может
      содержать что угодно, разметка из него строить нельзя */
   $('pauseStats').innerHTML = 'Игрок: <b id="pauseWho"></b> &nbsp;·&nbsp; Очки: <b>' + S.score +
@@ -169,10 +180,14 @@ function resumeGame() {
 }
 function restartGame() {
   saveBest();
+  /* тост о побитом рекорде — ДО обнуления счёта: иначе игрок, который ушёл
+     из захода прямо в «НОВЫЙ ЗАХОД», про него вообще не узнает */
+  flushRecordToast(true);
   rubStop(); snoreStop(); mariachiStop(); jewStop();
   S.score = 0; S.combo = 1; S.comboTier = 0; S.fastTime = 0;
   S.playTime = 0; S.nextEventAt = S.playTime + rand(30, 60);
   S.ach = {}; S.newRecordShown = false;
+  S.recordPending = false; S.recordPrev = 0;
   endEvent();
   S.quake = 0; S.squeeze = 0; S.goldAmount = 0; S.goldIndex = -1; S.iceStand = 0; S.iceTarget = 0;
   S.goldTouch = -1;
@@ -220,6 +235,10 @@ function startGame() {
   S.phase = 'play';
   S.nextEventAt = S.playTime + rand(25, 45);
   S.bestSaved = S.best;
+  /* личный рекорд подтягиваем из таблицы: на другом устройстве localStorage
+     пустой, и без этого игра меряла бы очки с нуля и объявляла рекордом
+     что угодно, пока в базе лежит вдесятеро больше */
+  lbMineBest();
   updateUI();
 }
 
@@ -432,6 +451,10 @@ function animate() {
     if (S.lastScratchT > 0 && T - S.lastScratchT > 2) {
       if (S.comboTier !== 0) { S.comboTier = 0; S.combo = 1; S.fastTime = 0; colorDirty = true; }
     }
+    /* «новый рекорд» сообщаем ровно один раз и только когда чесание
+       закончилось: палец молчит REC_QUIET секунд. Пока палец ходит, рост
+       счёта виден по счётчику в HUD, и отдельный тост только мешал бы. */
+    if (S.recordPending) flushRecordToast(false);
 
     // затухание покраснений
     var any = false;
@@ -569,7 +592,7 @@ try {
   initScene();
   bindInput();
   setMuted(false);
-  elStartBest.textContent = 'ЛУЧШИЙ РЕЗУЛЬТАТ: ' + S.best;
+  refreshBestHud();
   updateUI();
   animate();
 } catch (err) {

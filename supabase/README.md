@@ -1,11 +1,16 @@
 # Таблица лидеров: Supabase
 
-Игра трогает базу ровно двумя вызовами REST RPC:
+Игра трогает базу тремя вызовами REST RPC (плюс один запасный GET):
 
 | что | куда | когда |
 |-----|------|-------|
 | чтение таблицы | `POST {url}/rest/v1/rpc/scores_top` c телом `{"p_limit": 25}` | при открытии панели «РЕКОРДЫ» |
-| запись рекорда | `POST {url}/rest/v1/rpc/scores_submit` c телом `{"p_player", "p_score", "p_seconds"}` | только когда побит ЛУЧШИЙ личный результат |
+| личный рекорд имени | `POST {url}/rest/v1/rpc/scores_best` c телом `{"p_player": "ИМЯ"}` | при старте захода и при смене имени — чтобы сравнивать очки с базой, а не с пустым кэшем браузера |
+| запись рекорда | `POST {url}/rest/v1/rpc/scores_submit` c телом `{"p_player", "p_score", "p_seconds"}` | только когда результат лучше того, что знает база |
+
+Если `scores_best` в базе нет (не перезалили схему) — игра получает `404` и читает
+строку напрямую через PostgREST: `GET {url}/rest/v1/scores?select=score,player&player_key=eq.<имя>&limit=1`
+(`select` открыт политикой RLS). Это запасный путь, он работает и со старой схемой.
 
 Заголовки: `apikey`, `Authorization: Bearer <anon key>`, `Content-Type: application/json`.
 Игровая сторона живёт в `src/js/js6_meta.js`, настройки — в `config/default.json`
@@ -39,6 +44,10 @@
 - RLS: `select` открыт всем; `insert/update/delete` напрямую **запрещены**.
 - `scores_top(p_limit)` — строки по убыванию очков + ранг (одинаковые очки = одинаковое
   место), лимит ограничен 1..100.
+- `scores_best(p_player)` — личный рекорд одного имени: очки, время сессии и место.
+  Возвращает пустой список, если строки нет (это не ошибка: база знает ноль). Нужен,
+  чтобы игра на новом устройстве (другой браузер, телефон) меряла очки с тем, что уже
+  лежит в базе, а не с пустого `localStorage`, и не объявляла рекордом первую сотню.
 - `scores_submit(...)` — единственная дверь на запись: проверяет длину и состав имени
   (2..20 знаков, буквы/цифры/пробел/`._-`), границы очков, «незапятую» короткую сессию,
   и обновляет строку **только если новый результат лучше**. Повторные отправки
@@ -57,7 +66,15 @@ curl -s -X POST "$URL/rest/v1/rpc/scores_top" \
 curl -s -X POST "$URL/rest/v1/rpc/scores_submit" \
   -H "apikey: $ANON" -H "Authorization: Bearer $ANON" \
   -H 'Content-Type: application/json' -d '{"p_player":"ТЕСТ","p_score":1000,"p_seconds":90}'
+
+curl -s -X POST "$URL/rest/v1/rpc/scores_best" \
+  -H "apikey: $ANON" -H "Authorization: Bearer $ANON" \
+  -H 'Content-Type: application/json' -d '{"p_player":"ТЕСТ"}'
 ```
+
+`scores_best` обязан ответить `200` (пустой `[]`, если строки нет). `404` с
+`Could not find the function` — значит схему не перезалили: игра в этом режиме
+читает строку напрямую, но лучше перезалить.
 
 `scores_top` отвечает `200`, а запись — строкой игрока с рангом. Если в ответе
 `400` с `invalid regular expression` или `column reference "score" is ambiguous`,

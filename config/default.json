@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Scratch Simulator 3D",
-    "version": "1.1.0"
+    "version": "1.2.0"
   },
 
   "build": {
@@ -13,7 +13,9 @@
       { "key": "IGOR", "file": "igor-8.m4a" },
       { "key": "MEX", "file": "mexican.m4a" },
       { "key": "JEW", "file": "sasha-you-are-a-jeweler.m4a" }
-    ]
+    ],
+    "audioDir": "media",
+    "audioInline": false
   },
 
   "runtime": {
@@ -35,6 +37,8 @@
       "anonKey": "",
       "rpcTop": "scores_top",
       "rpcSubmit": "scores_submit",
+      "rpcBest": "scores_best",
+      "bestSyncMs": 15000,
       "top": 25,
       "timeoutMs": 6000,
       "retryMs": 5000,

@@ -3,8 +3,9 @@
       node tools/build.js            → dist/index.html   (боевая сборка)
       node tools/build.js --debug    → dist/debug.html   (с окнами __DBG / __GS)
 
-   Внутри артефакта всё своё: CSS из src/hud.css, конфиг из config/, сэмплы
-   из audio/ (base64). Внешних ссылок ровно две — Three.js и OrbitControls.
+   Внутри артефакта всё своё: CSS из src/hud.css, конфиг из config/. Звук едет
+   РЯДОМ с страницей файлами (dist/media/*.m4a), в коде только пути — см. ниже.
+   Внешних ссылок ровно две — Three.js и OrbitControls.
 
    Конфиг складывается слоями (поздний перекрывает ранний):
       config/default.json            то, что в репозитории
@@ -73,22 +74,50 @@ let js = files.map(f => {
 if (js.indexOf('__CFG_JSON__') < 0) throw new Error('в исходниках нет токена конфига __CFG_JSON__');
 js = js.split('__CFG_JSON__').join(JSON.stringify(runtime));
 
-/* ---------------- вшитый звук ----------------
-   Сэмплы (голос Игоря, марьячи, реплика Ювелира) едут внутри страницы как
-   base64: игра обязана оставаться ОДНИМ файлом. Список — в конфиге
-   (build.audio), файлы в audio/. Нет файла — пустая строка и предупреждение:
-   звук синтезируется, игра не падает. Base64 раздувает звук на ~33 % — это
-   осознанная плата за самодостаточный файл. */
+/* ---------------- звук ----------------
+   Звук НЕ вшивается в страницу: файлы уходят рядом, в dist/<build.audioDir>/
+   (по умолчанию media/), а в коде остаются только относительные пути — их
+   подставляет сборщик вместо токенов __AUDIO_URL_KEY__. Страница грузит их
+   через fetch при первом запуске звука и декодирует в AudioBuffer; на
+   GitHub Pages это тот же домен, поэтому CORS не мешает, а страница весит
+   втрое меньше и грузится быстрее (голос нужен только когда выпадет
+   событие). build.audioInline = true возвращает старый режим: base64
+   внутри index.html, токен __AUDIO_KEY__ заполняется, путь пустой.
+   Нет файла — пустые токен и путь плюс предупреждение: молчит только этот
+   голос, работают синтезированные запасные варианты, игра не падает. */
+const audioInline = !!(full.build && full.build.audioInline);
+const audioDir = String((full.build && full.build.audioDir) || 'media').replace(/^\/+|\/+$/, '');
+if (!fs.existsSync(DIST)) fs.mkdirSync(DIST, { recursive: true });
+const mediaOut = p.join(DIST, audioDir);
+let mediaLog = [];
 for (const item of ((full.build && full.build.audio) || [])) {
   const tok = '__AUDIO_' + item.key + '__';
-  if (js.indexOf(tok) < 0) throw new Error('audio token not found: ' + tok);
+  const tokU = '__AUDIO_URL_' + item.key + '__';
+  if (js.indexOf(tok) < 0 || js.indexOf(tokU) < 0) {
+    throw new Error('audio tokens not found: ' + tok + ' / ' + tokU);
+  }
   const fp = p.join(ROOT, 'audio', item.file);
   if (!fs.existsSync(fp)) {
     console.warn('WARN: нет файла audio/' + item.file + ' — ' + item.key + ' будет синтезироваться');
-    js = js.split(tok).join('');
+    js = js.split(tok).join('').split(tokU).join('');
     continue;
   }
-  js = js.split(tok).join(fs.readFileSync(fp).toString('base64'));
+  const buf = fs.readFileSync(fp);
+  let url = '';
+  if (audioInline) {
+    js = js.split(tok).join(buf.toString('base64'));
+  } else {
+    if (!fs.existsSync(mediaOut)) fs.mkdirSync(mediaOut, { recursive: true });
+    const dst = p.join(mediaOut, item.file);
+    fs.writeFileSync(dst, buf);
+    /* копия обязана совпадать с оригиналом байт в байт: обрезанный файл
+       выглядит как «звук просто не играет» */
+    if (!fs.readFileSync(dst).equals(buf)) throw new Error('копия ' + dst + ' не совпала с ' + fp);
+    url = audioDir + '/' + item.file;
+    js = js.split(tok).join('');
+  }
+  js = js.split(tokU).join(url);
+  mediaLog.push(item.key + '=' + (url || 'base64') + '(' + buf.length + 'B)');
 }
 
 /* ---------------- отладочные хуки (только --debug) ---------------- */
@@ -110,4 +139,5 @@ if (!debug) fs.writeFileSync(p.join(DIST, '.nojekyll'), '');
    идёт по 2 байта */
 console.log((debug ? 'dist/debug.html' : 'dist/index.html') + ' written, ' + out.length + ' chars' +
   ' | supabase=' + (runtime.leaderboard && runtime.leaderboard.url ? 'on' : 'off') +
+  ' | audio=' + (audioInline ? 'inline' : 'files:' + audioDir + '/') + mediaLog.join(' ') +
   ' | ver=' + ((full.meta && full.meta.version) || '?'));

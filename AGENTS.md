@@ -6,8 +6,9 @@
 
 **Scratch Simulator 3D** — браузерная 3D-игра на одной HTML-странице: Three.js + OrbitControls
 подключаются с CDN, звук — Web Audio API, таблица лидеров — Supabase (REST RPC). Внешних зависимостей и
-сборки-фреймворка нет. Итоговый артефакт — `dist/index.html` (self-contained, кроме двух
-CDN-тегов): собирается из `src/` по `config/default.json` и публикуется Actions в gh-pages.
+сборки-фреймворка нет. Итоговый артефакт — `dist/index.html` (кроме двух CDN-тегов внешних
+зависимостей у страницы нет; голоса лежат **рядом** с ней, файлами `dist/media/*.m4a`):
+собирается из `src/` по `config/default.json` и публикуется Actions в gh-pages.
 
 Исходное ТЗ — `docs/PROJECT.txt` (7 этапов с чек-листами), описание модели — `docs/object.txt`,
 референс для формы и кадрирования — `docs/example.png`. Быстрый старт и подключение Supabase —
@@ -20,8 +21,9 @@ README.md             как играть, как собрать, как под�
 AGENTS.md             этот файл
 .gitignore            dist/ и config/local.json не хранятся
 .gitattributes        LF везде, бинарники помечены
-config/default.json   ВСЕ настройки игры одним JSON (meta, build.cdn, build.audio,
-                      runtime.bestKey, runtime.player, runtime.leaderboard,
+config/default.json   ВСЕ настройки игры одним JSON (meta, build.cdn, build.audio +
+                      build.audioDir/audioInline, runtime.bestKey, runtime.player,
+                      runtime.leaderboard (в т. ч. rpcBest и bestSyncMs),
                       runtime.debug.cheatPanel) — читается сборщиком
 config/local.json     необязательный оверрайд (в .gitignore): свои ключи Supabase;
                       образец — config/local.example.json (пустые url/anonKey)
@@ -36,13 +38,14 @@ src/js/js4_game.js    геймплей: чесание, очки (addScore), к�
 src/js/js5_loop.js    UI, пауза/restart, ввод (pointer/touch), игровой цикл, boot
 src/js/js6_meta.js    имя игрока (кука + localStorage), панели ПОМОЩЬ/РЕКОРДЫ,
                       сетевой слой таблицы лидеров; ЗАКРЫВАЕТ общий IIFE
-audio/igor-8.m4a      встроенные голоса: Игорь, Мексиканец, Ювелир (вшиваются base64)
-audio/mexican.m4a
-audio/sasha-you-are-a-jeweler.m4a
-supabase/schema.sql   таблица scores + RLS + RPC scores_top / scores_submit
+audio/igor-8.m4a      голоса: Игорь, Мексиканец, Ювелир — при сборке КОПИРУЮТСЯ в
+audio/mexican.m4a     dist/media/ и грузятся страницей по относительному пути
+audio/sasha-you-are-a-jeweler.m4a   (index.html без media/ = тишина)
+supabase/schema.sql   таблица scores + RLS + RPC scores_top / scores_best / scores_submit
 supabase/README.md    подключение и устройство таблицы лидеров
 tools/build.js        сборщик: конфиг → __CFG_JSON__, склейка src/js, CSS, CDN,
-                      звук → base64, хуки из debug_hooks.js → dist/index.html
+                      звук → media/ (или base64 при build.audioInline), хуки из
+                      debug_hooks.js → dist/index.html + dist/media/
 tools/debug_hooks.js  window.__DBG / window.__GS — только в debug-сборке
 tools/check.js        переносимый прогон инжекта в headless Chrome (тот же в Actions);
                       страницу подаёт по http://127.0.0.1, чтобы куки работали;
@@ -52,7 +55,7 @@ tools/serve.js        статический сервер (`node tools/serve.js 
                       только 127.0.0.1) — живой браузер, где честно крутится rAF
 tools/test.js         unit-тесты чистого JS на встроенном node:test (без npm): конфиг,
                       событие/шансы, формулы очков, имя/кука; стабы DOM/fetch в vm
-tests/*.test.js       сами тесты (7 файлов, 72 проверки); живых багов сейчас нет, поэтому
+tests/*.test.js       сами тесты (8 файлов, 78 проверок); живых багов сейчас нет, поэтому
                       EXPECTED_XFAILS в tools/test.js пуст: новый живой баг сначала
                       вписывают туда, потом помечают в тесте как knownBug(...)
 tools/checks/err_inject.js        ошибки консоли + NaN в геометрии до/после жёсткой физики
@@ -60,8 +63,9 @@ tools/checks/hair_check_inject.js волосы: количество, посад
 tools/checks/perf_inject.js       стоимость updateHair за кадр, число мешей
 tools/checks/audio_inject.js      офлайн-рендер голоса трения (режимы ?old=1 ?live=1
                                   ?denim=1 ?hot=1)
-tools/checks/clips_inject.js      целостность вшитого звука: djb2 base64 из сборки против
-                                  файлов на диске (нужен бюджет 1500000 мс)
+tools/checks/clips_inject.js      звук рядом со страницей: качает media/*.m4a по тем же
+                                  URL, что и игра, сверяет байты (djb2) и декодирует
+                                  (нужен бюджет 1500000 мс)
 tools/checks/rel_inject.js        смоук БОЕВОЙ сборки (клик «Начать», игра, счётчик ошибок)
 tools/checks/gold_score_inject.js правило золотого яичка: pointermove + независимый подсчёт
 tools/checks/gold_hud_inject.js   текст баннера/тоста/статуса «золота» для проверки глазами
@@ -69,9 +73,11 @@ tools/checks/interactive_inject.js смоук ВСЕГО интерактива 
 tools/checks/events_inject.js     127 проверок событий, шансов, баннеров, достижений, пасхалок
 tools/checks/jewel_inject.js      «Ювелир» на живом цикле (13 проверок)
 tools/checks/quake_inject.js      физика «землетрясения»: размах долек и пределы
-tools/checks/meta_inject.js       82 проверки имени/куки, панелей ПОМОЩЬ и РЕКОРДЫ и
+tools/checks/meta_inject.js       127 проверок имени/куки, панелей ПОМОЩЬ и РЕКОРДЫ и
                                   разговора с таблицей лидеров (сеть подменена стабом
-                                  window.fetch: важны URL, заголовки, тело и отрисовка)
+                                  window.fetch: важны URL, заголовки, тело и отрисовка;
+                                  плюс личный рекорд из базы и политика тоста «НОВЫЙ
+                                  РЕКОРД»)
 tools/checks/shot_inject.js       ставит камеру в __POS__ (по умолчанию для shot.ps1)
 tools/checks/gc_inject.js         запускает игру, включает событие, ставит камеру
 tools/checks/release_inject.js    скриншотный инжект для боевой сборки (без __DBG)
@@ -94,7 +100,8 @@ docs/example.png      фото-референс: по нему вымеряна 
 .github/workflows/ci.yml       unit-тесты логики (первый шаг, ~0.2 с без Chrome) +
                                сборка + все проверки в headless Chrome
 .github/workflows/release.yml  сборка (секреты Supabase) → dist/ в ветку gh-pages
-dist/                 собранный артефакт: index.html, debug.html, _chk_*.html, скриншоты
+dist/                 собранный артефакт: index.html + media/*.m4a, debug.html,
+                      _chk_*.html, скриншоты
 ```
 
 `dist/` целиком в `.gitignore`: артефакт производится сборкой и публикуется Actions.
@@ -103,9 +110,10 @@ dist/                 собранный артефакт: index.html, debug.htm
 ## Сборка
 
 ```
-node tools/build.js            # → dist/index.html (~990 КБ символов со всем вшитым
-                               #   звуком; сборщик печатает ЧИСЛО СИМВОЛОВ, а не байт:
-                               #   кириллица в комментариях в UTF-8 идёт по 2 байта)
+node tools/build.js            # → dist/index.html (~283 КБ символов, голоса рядом:
+                               #   dist/media/*.m4a; сборщик печатает ЧИСЛО СИМВОЛОВ, а
+                               #   не байт: кириллица в комментариях в UTF-8 идёт по 2
+                               #   байта) и копирует dist/media/
 node tools/build.js --debug    # → dist/debug.html с window.__DBG и window.__GS
                                #   (и с включённой чит-панелью: --debug сам ставит
                                #    runtime.debug.cheatPanel = true)
@@ -126,11 +134,19 @@ node tools/build.js --debug    # → dist/debug.html с window.__DBG и window._
 строка в коде, а конфиг: без него `lbConfigured()` возвращает false и сетевых запросов
 нет вовсе. Лог сборки печатает `supabase=on|off` и версию.
 
-**Звук.** Последний шаг — эмбеддинг: список файлов берётся из `build.audio` в конфиге
-(`[{key:'IGOR', file:'audio/igor-8.m4a'}, …]`), файлы кодируются в base64 и подставляются
-вместо токенов `__AUDIO_IGOR__` / `__AUDIO_MEX__` / `__AUDIO_JEW__` в `CLIP_B64`
-(`js1_core.js`). Нет файла — пустая строка и предупреждение в логе; звук молчит, игра не
-падает. Внешних ссылок на звук в игре нет и быть не должно.
+**Звук.** Последний шаг — голоса. Список файлов берётся из `build.audio` в конфиге
+(`[{key:'IGOR', file:'audio/igor-8.m4a'}, …]`). По умолчанию (`build.audioInline: false`,
+`build.audioDir: "media"`) сборщик **копирует** файл в `dist/media/<имя>` и тут же сверяет
+копию побайтово (расхождение роняет сборку), а токены `__AUDIO_URL_IGOR__` /
+`__AUDIO_URL_MEX__` / `__AUDIO_URL_JEW__` получают относительный путь `media/<имя>`.
+При `build.audioInline: true` файлы уходят в base64 в токены `__AUDIO_IGOR__` /
+`__AUDIO_MEX__` / `__AUDIO_JEW__` (`CLIP_B64` в `js1_core.js`) — страница живёт одна,
+но весит ~990 КБ. Игра сначала смотрит в `CLIP_B64`, нет — качает `CLIP_URL` через
+`fetch` с `credentials: 'same-origin'`. Нет файла — пустой токен и предупреждение в
+логе; звук молчит, игра не падает. Чужих доменов для звука быть не должно: на Pages
+`media/` рядом со страницей, потому CORS не мешает. Логи сборки печатают
+`audio=files:media/IGOR=media/igor-8.m4a(18322B) …`; `ci.yml` и `release.yml` сверяют
+`cmp audio/<файл> dist/media/<файл>` и запрещают токен `__AUDIO` в артефакте.
 
 **CSS** вставляется маркером `/*__HUD_CSS__*/` в `src/shell_head.html`, **CDN**-теги —
 массивом `build.cdn`. Сборщик падает, если маркеров нет.
@@ -143,15 +159,16 @@ node tools/build.js --debug    # → dist/debug.html с window.__DBG и window._
 
 ```
 node tools/test.js            # unit-тесты (node:test, без npm): cfgGet, границы
-                              #   pickEvent, формулы очков, имя/кука/чистка, конфиг
-#   ожидается: == passed=72 failed=0 known-bug=0 tests=72 (живых xfail сейчас нет,
+                              #   pickEvent, формулы очков, имя/кука/чистка, конфиг,
+                              #   рекорд из базы (tests/best.test.js)
+#   ожидается: == passed=78 failed=0 known-bug=0 tests=78 (живых xfail сейчас нет,
 #   EXPECTED_XFAILS пуст). known-bug — это живые баги, помеченные как ожидаемые xfail;
 #   stale-xfail (такой тест вдруг прошёл) роняет прогон с кодом 1: значит баг починили
 #   и xfail надо перевести в обычное утверждение. `--strict` красит прогон даже при
 #   живых xfail — чтобы баги не забывались
 #   в CI это ПЕРВЫЙ шаг (ci.yml): node tools/test.js --expect="failed=0 known-bug=0
-#   tests=72". Добавил или убрал проверку — синхронно правь число в ci.yml и строку
-#   «7 файлов, 72 проверки» в списке файлов выше
+#   tests=78". Добавил или убрал проверку — синхронно правь число в ci.yml и строку
+#   «8 файлов, 78 проверок» в списке файлов выше
 ```
 
 ```
@@ -178,14 +195,17 @@ node tools/check.js dist/debug.html interactive_inject.js --budget=120000
 #   (81-я проверка — skip:combo_reset_after_idle: в headless rAF почти не крутится,
 #    это единственный «не ok», он ожидаем и не считается падением)
 node tools/check.js dist/debug.html meta_inject.js --budget=60000
-#   ожидается: TITLE: MTA ok=82/82 bad=none T=2 || errs=none
+#   ожидается: TITLE: MTA ok=127/127 bad=none T=2 || errs=none
 #   (имя из куки, чистка имён, отсутствие стены текста на старте, панели ПОМОЩЬ/РЕКОРДЫ,
 #    пауза при открытии панели, RPC таблицы лидеров через стаб window.fetch: URL,
-#    apikey/Authorization, тело, отрисовка строк, «имя не разметка», шлюз нового рекорда)
+#    apikey/Authorization, тело, отрисовка строк, «имя не разметка»; личный рекорд из
+#    базы — scores_best, штатный второй GET при 404, шлюз отправки по这个数字; тост
+#    «НОВЫЙ РЕКОРД» ровно один раз и только когда чесание кончилось)
 node tools/check.js dist/debug.html clips_inject.js --budget=1500000 --timeout=200000
-#   ожидается: TITLE: CLIPS ok=111 dur=1.07/15.17/6.25 st=ok/ok/ok ck=… len=… errs=none
-#   (ck — djb2-хеши base64 из сборки, обязаны совпадать с файлами в audio/; бюджет
-#    1500000 мс нужен, чтобы decodeAudioData досчитал длинный mex)
+#   ожидается: TITLE: CLIPS ok=111 dur=1.07/15.17/6.25 st=ok/ok/ok url=media/… ck=… errs=none
+#   (ck — djb2-хеши скачанных байт плюс длина, обязаны совпадать с файлами в audio/:
+#    18322:1694571666|367586:584265779|151898:805423260; бюджет 1500000 мс нужен, чтобы
+#    decodeAudioData досчитал длинный mex)
 pwsh tools/ps1/audrun.ps1 audio_inject.js         # звук чесания (офлайн-рендер трения)
 pwsh tools/ps1/audrun.ps1 audio_inject.js 200000 120000 debug.html "?old=1"   # старый рецепт
 pwsh tools/ps1/audrun.ps1 audio_inject.js 120000 240000 debug.html "?denim=1" # кожа vs деним
@@ -202,38 +222,31 @@ pwsh tools/ps1/shotany.ps1 dist/index.html ui_inject.js "0,0.15,3.0" shot_ui_lb.
 `--budget=…` (в обёртках `.ps1` — 3-й параметр) — `--virtual-time-budget` в мс: тесту
 интерактива и событий нужно ~120000, иначе они не доходят до последних шагов.
 
-`--expect=регулярка` — код возврата 1, если такой строки нет в заголовке. Без неё
-прогон «зелёный» и тогда, когда проверка внутри инжекта провалилась: инжект пишет
-итог в `<title>` при любом раскладе. Поэтому в `ci.yml` и `release.yml` у каждого
-прогона свой `--expect` (`errs=none`, `ok=127/127 bad=none`, `nan=0`, `ok=82/82 bad=none`),
-и локально стоит гонять так же. Цифры в `ok=N/M` стоит писать **фиксированные**, а не
-обратной ссылкой вида `ok=([0-9]+)/\1`: шаблон с `\1` принимает и `ok=0/0`, то есть CI
-зелёный, когда проверка внутри инжекта вообще не дошла до своих шагов.
-Заголовок приходит HTML-экранированным: `>` в шаблоне
-не ищется (в тексте он `&gt;`), потому шаблоны обходят это место через `.*`.
+`--expect=регулярка` — код возврата 1, если такой строки нет в заголовке. Без неё прогон
+«зелёный» и тогда, когда проверка внутри инжекта провалилась: инжект пишет итог в
+`<title>` при любом раскладе. Поэтому у каждого прогона в `ci.yml` и `release.yml` свой
+`--expect` (`errs=none`, `nan=0`, `ok=127/127 bad=none` — одинаково у событий и у меты,
+`ok=111.*st=ok/ok/ok.*ck=[0-9]`), и локально стоит гонять так же. Числа в `ok=N/M` писать
+**фиксированными**, не обратной ссылкой `ok=([0-9]+)/\1`: она принимает и `ok=0/0`, когда
+проверка до своих шагов не дошла. Заголовок приходит HTML-экранированным (`>` как `&gt;`),
+потому шаблоны обходят такие места через `.*`.
 
-`tools/check.js` и обёртки читают результат из `<title>` (инжект пишет его туда) через
-`chrome --dump-dom` и **подают страницу по http://127.0.0.1** со своего мини-сервера:
-на `file://` браузер не хранит куки, а кука с именем игрока — часть игры (`--file`
-возвращает старый режим, `--chrome=path` задаёт Chrome, `--keep` оставляет временный
-html). Путь к Chrome: `CHROME_BIN` → стандартные места; профиль Chrome создаётся свежий
-на каждый прогон, чтобы куки прошлого прогона не подкрашивали этот.
+`tools/check.js` читает результат из `<title>` через `chrome --dump-dom` и **подаёт
+страницу по http://127.0.0.1** со своего мини-сервера: на `file://` браузер не хранит
+куки, а кука с именем игрока — часть игры (`--file` — старый режим, `--chrome=path`,
+`--keep` оставляет временный html). Chrome: `CHROME_BIN` → стандартные места, профиль
+свежий на каждый прогон.
 
-`--size=ШхВ` — окно прогона, по умолчанию **1280,720**. Размер задаёт сам
-`tools/check.js`, потому что окно по умолчанию в headless Chrome зависит от платформы
-и версии, а интерактивные проверки работают в пикселях: `gold_score_inject` проецирует
-вершины долек в экран и водит «пальцем» по кругу фиксированного радиуса. На маленьком
-окне объект мельче, круг вылезает за золотую маску — и проверка краснеет там, где игра
-ничего не сломала (на 800×600 она даёт `offR+300` вместо `offR+0`, на 764×429 —
-`anchors=truetruefalse`). Поэтому локальный прогон и прогон в Actions обязаны видеть
-одинаковое окно; менять размер стоит только вместе с проверкой всех пиксельных тестов.
+`--size=ШхВ` — окно прогона, по умолчанию **1280,720**; задаёт его сам `tools/check.js`,
+потому что дефолтное окно headless Chrome зависит от платформы, а интерактивные проверки
+работают в пикселях: у `gold_score_inject` круг «пальца» фиксированного радиуса и на
+маленьком окне он вылезает за золотую маску (800×600 → `offR+300` вместо `offR+0`,
+764×429 → `anchors=truetruefalse`). Локальный прогон и Actions обязаны видеть одно окно.
 
-Падение по `--expect` в Actions (`GITHUB_ACTIONS=true`) дополнительно уходит в
-аннотацию `::error::` вместе с содержимым `<title>`: логи Actions без токена не читаются
-(403), а аннотации видны в UI и через API — иначе красная проверка оставляет только
-«Process completed with exit code 1» и непонятно, что именно не так.
+Падение по `--expect` в Actions (`GITHUB_ACTIONS=true`) уходит ещё и в аннотацию
+`::error::` с содержимым `<title>`: логи Actions без токена не читаются (403), а
+аннотации видны в UI и через API.
 
-`dist/debug.html` в репозитории не хранится: `tools/check.js` соберёт его сам, если файла нет.
 Артефакты прогонов (`dist/_chk_*.html`, `dist/shot_*.png`, `dist/_any_*.html`,
 `dist/_gc_*.html`) — временные, в `dist/`, в репозиторий не попадают.
 Любую правку, влияющую на внешний вид, подтверждать скриншотом, а не только отсутствием
@@ -269,7 +282,11 @@ html). Путь к Chrome: `CHROME_BIN` → стандартные места; �
   только после первой реальной компиляции программы), `gemEnv()` (PMREM-окружение камня),
   `gemU` (живые униформы `uFlare`/`uTime`), `gemCut` → `[GEM_LAT, GEM_LON, GEM_OFF]`,
   `mats()` → `[roughness, bumpScale, map]`, `evInfo`/`evKind`, `eggs.{tap,superItch,sleep,wake,over,word}`,
-  `clips()` → `["igor","mex","jew"]` / `b64s(n)` / `loadClips()` (грузит все три клипа),
+  `clips()` → длительности `igor/mex/jew` (−1 = ещё нет) плюс `st` (`wait/fail/ok`), `len`
+  (длина base64; при звуке файлами = 0), `src` (что реально выбрано), `url`, `err`, `ctx` /
+  `clipUrls()` / `clipSrc(n)` / `b64s(n)` / `loadClips()` (грузит все три клипа),
+  `rec()` → `{pending, prev, shown, quiet, sent, inTable}` (флаги тоста «НОВЫЙ РЕКОРД») /
+  `recFlush(force)` (прямой вызов `flushRecordToast`),
   `music(on)`, `snore(on)`, `lim()` → `[T_LIM, NET_LIM, BODY_LIM]`.
   `detectCircle` и пасхалка «десять кругов» УДАЛЕНЫ: вместо них `registerTap`/`triggerSuperItch`.
   `zenSet` и весь zen-режим УДАЛЕНЫ из игры и из хуков.
@@ -304,8 +321,21 @@ html). Путь к Chrome: `CHROME_BIN` → стандартные места; �
   `low` (доля низа), `bal`/`cen` (баланс полос и светлота) в `audio_inject.js` ловят и то,
   и другое.
 - Частицы: не больше `P_MAX = 100`. UI обновляется раз в 100 мс, FPS-счётчик раз в 500 мс.
-- Рекорд хранится в `localStorage[CFG.runtime.bestKey]` (`scratch3d_best` по умолчанию,
-  ключ читается через `cfgGet('bestKey', …)`); при побитом рекорде ещё и уходит в базу (`lbRecord`).
+- **Рекорд** живёт в `localStorage[CFG.runtime.bestKey]` (`scratch3d_best`, ключ через
+  `cfgGet('bestKey', …)`) и при новом рекорде уходит в базу (`lbRecord()` в js6, зовёт
+  `addScore`/`saveBest`). Но **цифра из localStorage — не источник правды**, если таблица
+  подключена: на boot, на старте захода и при смене имени игра спрашивает личный рекорд
+  у базы — `lbMineBest()` (RPC `rpcBest` = `scores_best`, при 404 штатный второй запрос
+  `GET {url}/rest/v1/scores?select=score,player&player_key=eq.<key>&limit=1`, троттлинг
+  `bestSyncMs`) — и `applyRemoteBest()` подтягивает кэш: `S.best`, localStorage и `LB.best`.
+  Без этого на телефоне с пустым localStorage каждая сотня очков объявлялась рекордом,
+  хотя в базе лежали тысячи. Все шлюзы («это рекорд?», «отправлять ли?») считают по
+  `Math.max(LB.sent, LB.best)`. При побитом рекорде `addScore` ставит **только флаг**
+  `S.recordPending` (и `S.recordPrev`), сам тост «НОВЫЙ РЕКОРД» печатает
+  `flushRecordToast(force)` (js4): ровно один раз за заход (`S.newRecordShown`) и только
+  когда чесание кончилось — палец в покое `REC_QUIET = 1.6` с (проверка из `animate`) либо
+  принудительно из `pauseGame`/`restartGame`. Спамить тостом посреди чесания запрещено:
+  это держат `rec_no_toast_while_scratching` / `rec_toast_once` и тест в `tests/score.test.js`.
 - Достижения (`js4.checkAchievements`, семь): a1 «Разогрев» = 500 очков, a2 «Мастер зуда» = 2500,
   a3 «В ударе» = держать множитель x5 три секунды подряд (таймер `S.x5time` ведёт `updateEvents`,
   а не сам комбо), a4 «Железные пальцы» = 600 с чесания, a5 «Золотые руки» = 1000 очков, набранных
@@ -402,9 +432,11 @@ html). Путь к Chrome: `CHROME_BIN` → стандартные места; �
   `quake_inject.js`, а не глазом: на одном кадре тряску не видно.
 
 - **Конфиг.** Всё настраиваемое живёт в `config/default.json`, а не в коде: заголовок и
-  версия, CDN-ссылки, список вшитых звуков, ключ localStorage рекорда, параметры имени
+  версия, CDN-ссылки, список голосов и способ их укладки (`build.audio` +
+  `build.audioDir`/`build.audioInline`), ключ localStorage рекорда, параметры имени
   (имя куки, ключ localStorage, срок, min/max длина, fallback), таблица лидеров
-  (`url`/`anonKey`/имена RPC/`top`/таймауты/шлюзы), чит-панель. В игре читать только через
+  (`url`/`anonKey`/имена RPC `rpcTop`/`rpcBest`/`rpcSubmit`/`top`/таймауты/шлюзы/
+  `bestSyncMs`), чит-панель. В игре читать только через
   `cfgGet('путь.подпуть', значение_по_умолчанию)` (`js1_core.js`) — пустая строка в конфиге
   трактуется как «не задано». **Пути в `cfgGet` относительные к `runtime`**: `cfgGet('player.minLen')`
   читает `runtime.player.minLen`; от корня работают только `meta.…` и явный `runtime.…`
@@ -416,20 +448,18 @@ html). Путь к Chrome: `CHROME_BIN` → стандартные места; �
   печатают `supabase=on|off` — это и есть проверка, что конфиг уехал.
 - **Имя игрока** (`js6_meta.js`). Хранится дважды: кука `runtime.player.cookie`
   (`s3d_name`, `path=/; SameSite=Lax`, `cookieDays` дней) и зеркало
-  `localStorage[runtime.player.storeKey]` — на `file://` куки нет, поэтому без зеркала имя
-  терялось бы. Порядок восстановления: кука → localStorage → `fallback` («АНОН», когда имя
-  не вводили). `cleanName()` обязан совпадать с классом имени в `supabase/schema.sql:77`
-  (`^[[:alpha:][:digit:] ._-]+$`): 2..`maxLen` знаков, буква/цифра **любого** алфавита плюс
-  пробел/`.`/`_`/`-`. Режется БЕЛЫМ списком `NAME_BAD = new RegExp('[^\\p{L}\\p{N} ._\\-]', 'gu')`
-  (ES2018 в `try/catch`: без поддержки откат на прежний ASCII-набор), поэтому `—`, `№`, эмодзи,
-  `«»`, `•`, `’` до базы не доезжают — иначе клиент пропускает, а база отвечает `bad name: chars`
-  и «рекорд не ушёл». Порядок замен важен: табуляция/перевод строки/`\v\f`/NEL/`\u2028\u2029`
-  → обычный пробел (иначе «ИванПетров»), остальные управляющие и невидимки (`\u0000`, zero-width,
-  directional controls) → пустота (иначе «иван» из «ив\u0000ан» превратилось бы в «ив ан»).
-  Меняешь границу — меняй в обоих местах. В DOM имя уходит ТОЛЬКО через
-  `textContent` (`updateWhoHud`, пауза, строки таблицы) — `innerHTML` с именем запрещён,
-  проверка `names_not_markup`. `setPlayerName()` пишет куку, зеркало, оба поля ввода и
-  сбрасывает `LB.sent`, чтобы новый игрок мог отправить свой рекорд.
+  `localStorage[runtime.player.storeKey]` (на `file://` куки нет, без зеркала имя терялся бы).
+  Порядок восстановления: кука → localStorage → `fallback` («АНОН»). `cleanName()` обязан
+  совпадать с классом имени в `supabase/schema.sql:77` (`^[[:alpha:][:digit:] ._-]+$`):
+  2..`maxLen` знаков, буква/цифра **любого** алфавита плюс пробел/`.`/`_`/`-`. Режется БЕЛЫМ
+  списком `NAME_BAD = new RegExp('[^\\p{L}\\p{N} ._\\-]', 'gu')` (ES2018 в `try/catch`: без
+  поддержки откат на ASCII), поэтому `—`, `№`, эмодзи, `«»`, `’` до базы не доезжают — иначе
+  клиент пропускает, а база отвечает `bad name: chars`. Порядок замен важен:
+  табуляция/перевод строки/`\v\f`/NEL/`\u2028\u2029` → обычный пробел (иначе «ИванПетров»),
+  прочие управляющие и невидимки → пустота. Меняешь границу — меняй в обоих местах. В DOM
+  имя уходит ТОЛЬКО через `textContent` (`updateWhoHud`, пауза, строки таблицы) — `innerHTML`
+  с именем запрещён (`names_not_markup`). `setPlayerName()` пишет куку, зеркало, оба поля
+  ввода и сбрасывает `LB.sent`, `LB.best` и флаги тоста.
 - **Панели интерфейса.** Оверлеи списком `UI_PANELS` (`helpScreen`, `lbScreen`);
   `openUi(id)` открытую в игре панель ставит игру на паузу, `closeUi()` закрывает, Esc в
   `js5_loop.js` сначала закрывает панель и только потом паузу. Кнопки — в `#cornerBar`
@@ -452,26 +482,33 @@ html). Путь к Chrome: `CHROME_BIN` → стандартные места; �
   `meta_inject.js`; правки шансов и множителей в тексте помощи НЕ требуют.
 - **Таблица лидеров** (`lb*` в `js6_meta.js`). Считается подключённой, только если
   `runtime.leaderboard.url` похож на `http(s)://…` и `anonKey` длиннее 10 символов
-  (`lbConfigured()`); иначе сетевых вызовов нет вовсе, а панель честно пишет, что адреса не
-  заполнены. Два вызова: `POST {url}/rest/v1/rpc/{rpcTop}` и `.../{rpcSubmit}` с
-  заголовками `apikey` и `Authorization: Bearer`, `keepalive: true` (отправка при
-  закрытии вкладки), таймаут `timeoutMs`. Отправка — ТОЛЬКО при новом личном рекорде:
-  `lbRecord()` зовут `addScore` (js4) и `saveBest` (js4), шлюз `minSubmitMs` между
-  попытками, повтор той же цифры не шлётся (`LB.sent`), ухудшить отправленное нельзя,
-  смена имени обнуляет `LB.sent`. Ответ базы рисуется построчно через `textContent`,
-  своя строка помечается классом `.me`. Границы `minScore`/`maxScore`/длина имени обязаны
-  совпадать с проверками в `supabase/schema.sql` — править в двух местах.
-  В CI смоук-тест боевой сборки собирается БЕЗ ключей (см. `release.yml`): иначе
-  прогон наберёт очки и запишет рекорд «АНОН» в настоящую таблицу.
+  (`lbConfigured()`); иначе сетевых вызовов нет вовсе, а панель пишет, что адреса не
+  заполнены. Три вызова: `POST {url}/rest/v1/rpc/{rpcTop}`, `.../{rpcBest}` (`scores_best`)
+  и `.../{rpcSubmit}` с `apikey` и `Authorization: Bearer`, `keepalive: true` (отправка при
+  закрытии вкладки), таймаут `timeoutMs`. При 404 на `rpcBest` (схему не перезалили)
+  работает запасной `GET
+  {url}/rest/v1/scores?select=score,player&player_key=eq.<ключ>&limit=1`. Отправка —
+  ТОЛЬКО при новом личном рекорде: `lbRecord()` зовут `addScore` и `saveBest` (js4),
+  шлюз `minSubmitMs`, повтор той же цифры не шлётся, ухудшить отправленное нельзя. Личный
+  рекорд базы живёт в `LB.best` (−1 = ещё не спрашивали) и подтягивается на boot, на старте
+  захода и после смены имени; `saveBestLocal()` пишет только локально. Ответ базы рисуется
+  построчно через `textContent`, своя строка — класс `.me`; примечание панели говорит,
+  сколько раз рекорд ушёл в таблицу (`LB.posted`) и почему он не ушёл (`LB.bestErr`).
+  Границы `minScore`/`maxScore`/длина имени обязаны совпадать с `supabase/schema.sql` —
+  править в двух местах. В CI смоук боевой сборки собирается БЕЗ ключей (см. `release.yml`),
+  иначе прогон запишет рекорд «АНОН» в настоящую таблицу.
 - **Порядок IIFE:** `(function () {` открывает `js1_core.js`, закрывает `js6_meta.js`
   (`})();` есть ТОЛЬКО в конце `js6_meta.js`, в `js5_loop.js` его нет). Хвост `js6_meta.js`
-  — инициализация меты: `S.name = loadPlayerName(); updateWhoHud(); bindMetaUi();
-  lbRenderNote();`. Функции хуков видны через hoisting, поэтому `js4_game.js` законно зовёт
+  — инициализация меты: `S.name = loadPlayerName(); updateWhoHud(); bindMetaUi();`, затем
+  блок `if (lbEnabled() && lbConfigured()) { LB.sent = -1; if (playerNameSet()) lbMineBest(); }`
+  (при известном имени сразу тянем личный рекорд из базы) и в конце `lbRenderNote();`.
+  Функции хуков видны через hoisting, поэтому `js4_game.js` законно зовёт
   `lbRecord()` из `js6_meta.js`.
-- **Отладочные хуки** (`tools/debug_hooks.js`, только в `dist/debug.html`) дополнены:
-  `cfg()` / `cfgSet(path, v)`, `name(v)`, `nameLoad()`, `who()`, `cookie(n, v, d)`,
-  `clean(s)`, `open(id)` / `close()` / `uiOpen()`, `lb()` / `lbFetch(done)` /
-  `lbSubmit(score, sec, force)` / `lbRender()` / `lbState()`. Новые проверки писать на них.
+- **Отладочные хуки** (`tools/debug_hooks.js`, только в `dist/debug.html`) дополнены метой и
+  рекордом: `cfg()`, `cfgSet(path, v)`, `name(v)`, `nameLoad()`, `who()`, `cookie(n, v, d)`,
+  `clean(s)`, `open(id)`, `close()`, `uiOpen()`, `lb()`, `lbFetch(done)`,
+  `lbSubmit(score, sec, force)`, `lbRender()`, `lbState()`, `lbBest(done)`, `lbRecord()`.
+  Звук и тост — хуки из правила про `__DBG`. Новые проверки писать на хуки.
 - **Инжекты** пишут результат в `<title>` коротким префиксом (`CHK`, `REL`, `GSC`, `EV`,
   `IX`, `JEW`, `QK`, `MTA`, `CLIPS`), работают под `--virtual-time-budget` и обязаны
   выдерживать http-режим `tools/check.js`: там доступны куки и `localStorage`, поэтому
@@ -483,33 +520,27 @@ html). Путь к Chrome: `CHROME_BIN` → стандартные места; �
 - Пути больше не захардкожены: `tools/ps1/_common.ps1` считает `$ROOT` от
   `$PSScriptRoot`, Chrome ищется по `CHROME_BIN` → стандартным местам. При переносе
   проекта ничего править не нужно; при переносе Chrome — достаточно `CHROME_BIN`.
-- `.ps1` — UTF-8 **с BOM**. Windows PowerShell 5.1 без BOM читает файл как ANSI:
-  кириллица в строках превращается в кашу и парсер падает на первой же русской строке
-  («Unexpected token …»). pwsh 7 и с BOM, и без него работает нормально, поэтому BOM —
-  цена совместимости с 5.1. Если скрипт создаётся заново, BOM надо вернуть
-  (`node`-скрипт дописывает EF BB BF в начало каждого `.ps1`). Самый переносимый путь
-  вообще без PowerShell — `node tools/check.js …`, он же в Actions; если `pwsh` не в
-  PATH, обёртки заводятся так: `& tools\ps1\chkrun.ps1 dist/debug.html err_inject.js`.
+- `.ps1` — UTF-8 **с BOM**: PowerShell 5.1 без BOM читает файл как ANSI, кириллица
+  становится кашей и парсер падает на первой русской строке («Unexpected token …»).
+  pwsh 7 работает и без BOM, но BOM — цена совместимости с 5.1; при создании скрипта
+  заново его надо вернуть (EF BB BF). Переносимый путь без PowerShell —
+  `node tools/check.js …` (он же в Actions); если `pwsh` не в PATH —
+  `& tools\ps1\chkrun.ps1 dist/debug.html err_inject.js`.
 - Рабочее дерево обязано быть LF, как требует `.gitattributes`. `git mv` не переписывает
-  файл на диске: в `src/js/js2_body.js` остались CRLF из старой раскладки, и локальная
-  сборка отличалась от собранной в Actions ровно концами строк (2231 лишний байт).
-  Лечится точечно: удалить файл и вернуть его из индекса (`git checkout -- src/js/js2_body.js`)
-  при чистом дереве. После этого локальный `dist/index.html` байт-в-байт равен
-  опубликованному в gh-pages — совпали и размер, и sha256. Искать такие файлы просто:
-  файл из `git ls-files`, в котором есть байт 0x0d (у m4a и png это норма).
-- Chrome пишет «N bytes written to file …» в **stderr**, и PowerShell 5.1 превращает
-  любую строку stderr в ошибку, роняя код возврата скрипта (`NativeCommandError`,
-  exit code 1 при удачном скриншоте). В съёмочных скриптах вокруг вызова Chrome стоит
-  `$ErrorActionPreference='SilentlyContinue'` и `2>&1 | Out-Null`; ориентироваться надо
-  на строку `OK … -> dist\shot_*.png` и на сам файл.
+  файл на диске: в `src/js/js2_body.js` остались CRLF, и локальная сборка отличалась от
+  actions-сборки ровно концами строк (2231 байт). Лечится при чистом дереве: удалить
+  файл и вернуть его из индекса (`git checkout -- src/js/js2_body.js`); после этого
+  локальный `dist/index.html` байт-в-байт равен опубликованному (и размер, и sha256).
+  Такие файлы ищутся среди `git ls-files` по байту 0x0d (у m4a и png он — норма).
+- Chrome пишет «N bytes written to file …» в **stderr**, и PowerShell 5.1 делает из
+  любой строки stderr ошибку (`NativeCommandError`, exit code 1 при удачном скриншоте).
+  В съёмочных скриптах вокруг Chrome стоят `$ErrorActionPreference='SilentlyContinue'`
+  и `2>&1 | Out-Null`; ориентир — строка `OK … -> dist\shot_*.png` и сам файл.
 - Прогон идёт по `http://127.0.0.1` со мини-сервера внутри `tools/check.js`: на `file://`
   браузер не хранит куки, и проверка имени игрока была бы фиктивной. `--file` — старый
   режим (там имя из куки не восстанавливается, это НЕ баг игры). Chrome стартует с
   `--proxy-bypass-list=127.0.0.1`, иначе системный прокси съедает локальный адрес и
   прогон уходит в таймаут.
-- Chrome-профиль создаётся свежий на каждый прогон (`%TEMP%\s3d_chk_*`): параллельные
-  прогоны не мешают друг другу, а куки прошлого прогона не подкрашивают этот. Ручной
-  запуск Chrome с тем же профилем заблокирует прогон.
 - Скриншоты делаются с `--virtual-time-budget`, поэтому время в виртуальном кадре
   «проматывается»: события и анимации на снимке — установившееся состояние, а не живой кадр.
 - В headless `requestAnimationFrame` почти не крутится: за 12 с виртуального времени
@@ -519,6 +550,13 @@ html). Путь к Chrome: `CHROME_BIN` → стандартные места; �
   результат `ok=80/81`). Для настоящих чисел — `node tools/serve.js 8731` и живой браузер.
 - Звук проверяется **только** `tools/ps1/audrun.ps1`: офлайн-рендер AudioContext в
   headless идёт в реальном времени, а виртуальный бюджет его обрывает.
+- Голоса — **файлы**, а не base64: `dist/index.html` без `dist/media/*.m4a` = тишина
+  (игра не падает, клипы просто не грузятся), потому на Pages обязан уезжать весь `dist/`.
+  Открыть html двойным кликом (`file://`) — тоже тишина: `fetch` по `file:` запрещён,
+  играют лишь синтезированные запасы (`sadHorn`/`mariachiSynth`/`crystalPing`).
+- RPC `scores_best` существует только после **перезаливки** `supabase/schema.sql` на
+  готовую базу. До этого клиент честно получает 404 и берёт личный рекорд прямым
+  `GET /rest/v1/scores?...` — это штатный второй запрос, а не поломка.
 - Тосты (`toast()` в js4) в headless нельзя ловить `MutationObserver`-ом: инжект — один
   синхронный таск, колбэк наблюдателя в нём не отрабатывает. Правильный способ —
   синхронный скан `#toasts` с флагом `__seen` на узле (см. `scanToasts` в

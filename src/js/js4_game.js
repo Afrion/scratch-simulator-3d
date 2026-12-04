@@ -81,19 +81,24 @@ function addScore(base, mode) {
   scratchCount++;
   if (S.eventName === 'gold') S.goldScore += gain;   // a5: «Золотые руки»
   if (S.score > S.best) {
-    if (S.best > 0 && !S.newRecordShown) {
-      S.newRecordShown = true;
+    /* Оповещение ставим НЕ здесь. Очки капают почти каждое движение, и
+       тост «новый рекорд» вылезал бы спамом всю игру; плюс на другом
+       устройстве локальный рекорд пустой, и тост врал бы, пока до
+       настоящего рекорда в таблице далеко. Здесь только флаг: «побито» —
+       а тост выходит ОДИН раз, когда игрок закончил чесать. */
+    if (S.best > 0 && !S.newRecordShown && !S.recordPending) {
+      S.recordPending = true;
       /* прежний рекорд — это S.best ДО перезаписи: bestSaved заполняется только
          в saveBest (пауза/рестарт/закрытие), а при первом побитии в сессии оно
          ещё undefined, и тост говорил «Прежний: undefined» */
-      toast('НОВЫЙ РЕКОРД', 'Прежний: ' + S.best);
-      chime();
+      S.recordPrev = S.best;
     }
     S.best = S.score;
     /* рекорд обновился — просим js6 отвезти его в таблицу лидеров. Отправка
        умеет сама выдерживать паузу между заявками, знает пороги и честно
        молчит, если база не подключена: здесь только сигнал «есть чем
-       гордиться» */
+       гордиться». Тостов отправка сама не даёт — иначе «РЕКОРД В ТАБЛИЦЕ»
+       мелькал бы каждые несколько секунд, пока счёт растёт. */
     lbRecord();
   }
   colorDirty = true;
@@ -119,13 +124,40 @@ function checkAchievements() {
 
 /* Локальный рекорд — в localStorage, общий — в таблице лидеров (js6).
    saveBest дёргается на паузе, рестарте и закрытии страницы, поэтому он же
-   и «последняя миля» отправки: fetch с keepalive уходит даже на pagehide. */
-function saveBest() {
+   и «последняя миля» отправки: fetch с keepalive уходит даже на pagehide.
+   saveBestLocal — та же запись в кэш, но БЕЗ отправки: так делает синхронизация
+   с базой (значение уже в базе, слать его обратно незачем). */
+function saveBestLocal() {
   try {
     if (S.best > 0) localStorage.setItem(String(cfgGet('bestKey', 'scratch3d_best')), String(S.best));
     S.bestSaved = S.best;
   } catch (e) {}
-  lbRecord();
+}
+function saveBest() { saveBestLocal(); lbRecord(); }
+
+/* ---------------- оповещение о рекорде ----------------
+   Раньше тост «НОВЫЙ РЕКОРД» вылетел в момент, когда счёт впервые обогнал
+   рекорд, а дальше рекорд обновляется каждое движение пальца — и при побитых
+   достижениях/отправках получалось сплошное мелькание. Теперь addScore только
+   выставляет флаг, а тост выходит ОДИН раз за заход, когда игрок КОНЧИЛ
+   чесать: палец молчит REC_QUIET секунд. Тот же сброс — на паузе и на новом
+   заходе (игрок мог выйти из игры, не остановившись). */
+var REC_QUIET = 1.6;
+function flushRecordToast(force) {
+  if (!S.recordPending) return false;
+  if (!force) {
+    var T = nowS();
+    if (!(S.lastScratchT > 0 && T - S.lastScratchT >= REC_QUIET)) return false;
+  }
+  S.recordPending = false;
+  S.newRecordShown = true;
+  var sub = 'Прежний: ' + S.recordPrev + ' · теперь ' + S.best;
+  /* про таблицу говорим только если заявка уже ушла: «отправили» и «лежит в
+     таблице» — разные ситуации, и врать про базу нельзя */
+  if (LB.sent > 0 && S.best <= LB.sent) sub += ' · в таблице';
+  toast('НОВЫЙ РЕКОРД', sub);
+  chime();
+  return true;
 }
 
 /* --- покраснение в точке касания --- */

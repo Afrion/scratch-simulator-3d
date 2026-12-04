@@ -317,10 +317,11 @@ const SURFACE = [
   'CM', 'FORM', 'formHalf', 'formDep', 'goldL', 'goldR',
   'GOLD_TOUCH', 'GOLD_EDGE', 'goldMaskAt', 'goldMaskAtHit', 'scratchMove', 'scratchAccum', 'scratchCount',
   'lastX', 'lastY', 'lastMoveT', 'addScore', 'setBonus', 'bonusMult', 'nowS', 'checkAchievements',
-  'saveBest', 'EVENT_INFO', 'pickEvent', 'startEvent', 'endEvent', 'updateEvents',
+  'saveBest', 'saveBestLocal', 'flushRecordToast', 'REC_QUIET',
+  'EVENT_INFO', 'pickEvent', 'startEvent', 'endEvent', 'updateEvents',
   'ICE_CAP', 'ICE_BURN',
   'cleanName', 'playerName', 'playerNameSet', 'loadPlayerName', 'setPlayerName', 'LB', 'lbCfg', 'lbConfigured',
-  'cookieGet', 'cookieSet', 'lbRecord', 'NAME_BAD',
+  'cookieGet', 'cookieSet', 'lbRecord', 'lbMineBest', 'applyRemoteBest', 'lbKey', 'NAME_BAD',
   'cheatEnabled', 'cheatShow', 'cheatFeed', 'CH_SEQ'
 ];
 
@@ -359,7 +360,13 @@ function readSource(cfgOverride) {
   let js = src.join('\n');
   if (js.indexOf('__CFG_JSON__') < 0) throw new Error('в исходниках нет токена __CFG_JSON__');
   js = js.split('__CFG_JSON__').join(JSON.stringify(cfgOverride === null ? {} : (cfgOverride || testConfig())));
-  ['IGOR', 'MEX', 'JEW'].forEach(k => { js = js.split('__AUDIO_' + k + '__').join(''); });
+  /* звук в unit-режиме не нужен вовсе: AudioContext здесь стаб. Токены
+     (base64 и путь к файлу рядом со страницей) обнуляем так же, как это
+     делает сборщик при отсутствующем файле */
+  ['IGOR', 'MEX', 'JEW'].forEach(k => {
+    js = js.split('__AUDIO_' + k + '__').join('');
+    js = js.split('__AUDIO_URL_' + k + '__').join('');
+  });
   return { files, js };
 }
 

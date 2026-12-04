@@ -2,6 +2,9 @@ name: Release
 
 # Публикация игры на GitHub Pages: сборка → смоук-тест → коммит dist/ в ветку
 # gh-pages. Pages должен быть включён для ветки gh-pages (Settings → Pages).
+# На gh-pages уезжают index.html, .nojekyll и media/*.m4a — голоса лежат РЯДОМ
+# со страницей файлами, а не base64 внутри html (страница из-за этого ~283 КБ
+# вместо ~990 КБ: один только mexican.m4a — 368 КБ, а в base64 это ещё и +33 %).
 #
 # Секреты (опциональны, без них игра публикуется с ВЫКЛЮЧЕННОЙ таблицей
 # лидеров — панель пишет, что адреса не заполнены):
@@ -56,6 +59,22 @@ jobs:
           fi
           ls -l dist
 
+      # Голоса едут ОТДЕЛЬНЫМИ файлами рядом со страницей: на gh-pages обязаны
+      # уехать index.html И dist/media/*.m4a. Обрезанная или не скопированная
+      # копия выглядит как «звук просто не играет», поэтому сверяем байт в байт
+      # и заодно требуем, чтобы в артефакте не осталось токенов сборки.
+      - name: Проверить звук рядом со страницей
+        run: |
+          ls -l dist/media
+          for f in audio/*.m4a; do
+            b=$(basename "$f")
+            cmp "$f" "dist/media/$b" || { echo "dist/media/$b отличается от $f"; exit 1; }
+          done
+          if grep -q '__AUDIO' dist/index.html; then
+            echo "в dist/index.html остались токены сборки __AUDIO…"; exit 1
+          fi
+          echo "media: целая копия, токенов нет"
+
       # Именно ЭТА сборка (с ключами) идёт на Pages, значит смоук обязана проходить
       # она, а не предыдущая без ключей: конфиг мог испортить страницу.
       - name: Смоук боевого артефакта с секретом
@@ -78,8 +97,10 @@ jobs:
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # НЕ git add -A: в dist/ лежат производственные файлы (debug.html, _chk_*.html,
-          # shot_*.png), на gh-pages им не место — публикуем только саму игру.
-          git add -f index.html .nojekyll
+          # shot_*.png), на gh-pages им не место — публикуем саму игру и звук рядом.
+          # media/ в .gitignore (весь dist/ игнорируется), поэтому нужен -f.
+          git add -f index.html .nojekyll media
+          git ls-files | sort | sed 's/^/  gh-pages: /'
           git commit -q -m "release ${GITHUB_SHA:0:7}"
           git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
             HEAD:refs/heads/gh-pages

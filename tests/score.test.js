@@ -163,25 +163,40 @@ test('toast достижений не содержит undefined и не спа�
   eq(toasts().filter(x => /Разогрев/.test(x)).length, 1, 'достижение не повторяется');
 });
 
-test('addScore: тост о рекорде показывает ПРЕЖНЮЮ цифру, а не undefined', () => {
+test('рекорд: тост ОДИН раз за заход и только когда чесание кончилось', () => {
   /* best пришёл из localStorage при загрузке (bestKey из конфига), saveBest не вызывался */
   const g = H.loadGame({ seedStore: { test_best_key: '500' } });
   const s2 = g.surface;
   eq(s2.S.best, 500, 'прежний рекорд прочитан из localStorage под конфиг-ключом');
   s2.S.score = 450; s2.S.ach = {}; s2.S.combo = 1; s2.S.eventMult = 1; s2.S.bonus = 1;
-  s2.S.newRecordShown = false;
-  g.env.doc.getElementById('toasts').children.length = 0;
-  s2.addScore(100, 0);            /* 450 + 100 = 550 > 500 → рекорд побит */
-  const t = g.env.doc.getElementById('toasts').children.map(el => el.innerHTML).join(' | ');
+  s2.S.newRecordShown = false; s2.S.recordPending = false; s2.S.recordPrev = 0;
+  s2.S.lastScratchT = s2.nowS();          /* палец ходит прямо сейчас */
+  const box = g.env.doc.getElementById('toasts');
+  const rec = () => box.children.filter(el => /НОВЫЙ РЕКОРД/.test(el.innerHTML));
+  box.children.length = 0;
+  s2.addScore(100, 0);                    /* 450 + 100 = 550 > 500 → рекорд побит */
+  eq(rec().length, 0, 'пока палец ходит, тоста о рекорде нет');
+  eq(s2.S.recordPending, true, 'флаг «побито» выставлен');
+  eq(s2.S.recordPrev, 500, 'прежняя цифра запомнена до перезаписи');
+  eq(s2.S.best, 550, 'best обновляется сразу — счётчик в HUD честный');
+  eq(s2.flushRecordToast(false), false, 'раньше времени тост не выходит');
+  s2.S.lastScratchT = s2.nowS() - (s2.REC_QUIET + 0.2);   /* палец замолчал */
+  eq(s2.flushRecordToast(false), true, 'после паузы тост вышел');
+  const t = rec().map(el => el.innerHTML).join(' | ');
   assert(/НОВЫЙ РЕКОРД/.test(t), 'тост о рекорде не появился: ' + JSON.stringify(t));
   assert(/Прежний: 500/.test(t), 'в тосте нет прежней цифры: ' + t);
+  assert(/теперь 550/.test(t), 'в тосте нет новой цифры: ' + t);
   assert(!/undefined/.test(t), 'в тост лезет undefined: ' + t);
-  eq(s2.S.best, 550, 'после тоста best перезаписан новой цифрой');
-  /* второй раз за сессию тост о рекорде не повторяется */
-  g.env.doc.getElementById('toasts').children.length = 0;
+  /* дальше рекорд можно бить сколько угодно — тоста больше не будет */
+  box.children.length = 0;
+  s2.addScore(500, 0);
+  eq(s2.flushRecordToast(true), false, 'повторного оповещения нет');
+  eq(rec().length, 0, 'тост о рекорде не спамит');
+  /* новый заход (restart обнуляет флаги) — побитый рекорд снова замечается */
+  s2.S.newRecordShown = false; s2.S.recordPending = false; s2.S.recordPrev = 0;
   s2.addScore(100, 0);
-  eq(g.env.doc.getElementById('toasts').children.filter(el => /НОВЫЙ РЕКОРД/.test(el.innerHTML)).length, 0,
-     'тост о рекорде не спамит повторно');
+  eq(s2.S.recordPending, true, 'в новом заходе флаг снова взводится');
+  eq(s2.S.recordPrev, 1050, 'и прежней цифрой теперь последний рекорд');
 });
 
 test('addScore: scratchCount растёт только на положительном начислении', () => {

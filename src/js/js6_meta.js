@@ -6,7 +6,7 @@
    поэтому ничего в boot-блоке js5_loop его не ждёт; свои обработчики он
    навешивает сам в конце файла. Объявления функций из этого файла, наоборот,
    видны всем предыдущим файлам (hoisting), поэтому js4 может спокойно звать
-   lbAutoSubmit() из addScore/saveBest. */
+   lbRecord() из addScore/saveBest, а js5 — lbMineBest() при старте захода. */
 
 /* ---------------- конфиг ----------------
    __CFG_JSON__ заменяет сборщик: config/default.json → переменные окружения
@@ -16,8 +16,8 @@
 if (typeof CFG === 'undefined') CFG = {};
 var LB_DEF = {
   enabled: true, url: '', anonKey: '',
-  rpcTop: 'scores_top', rpcSubmit: 'scores_submit',
-  top: 25, timeoutMs: 6000, retryMs: 5000, minSubmitMs: 4000,
+  rpcTop: 'scores_top', rpcSubmit: 'scores_submit', rpcBest: 'scores_best',
+  top: 25, timeoutMs: 6000, retryMs: 5000, minSubmitMs: 4000, bestSyncMs: 15000,
   minScore: 50, maxScore: 5000000
 };
 
@@ -90,8 +90,15 @@ function setPlayerName(raw) {
   var el = $('nameInput'); if (el && el.value !== n) el.value = n;
   var lb = $('lbName'); if (lb && lb.value !== n) lb.value = n;
   updateWhoHud();
-  /* под новым именем прежний рекорд ещё не светился — разрешаем отправить */
-  if (LB.sent >= 0 && S.best > 0) { LB.sent = -1; lbRecord(); }
+  /* под новым именем прежний рекорд ещё не светился: сбрасываем и кэш
+     «что знает база про это имя», и счётчик отправок, и оповещение захода.
+     Сначала спрашиваем базу — и только если локальный рекорд выше того, что
+     она знает, отвезём его (иначе телефон зря шлёт мелочь поверх большого
+     результата с компьютера). */
+  LB.sent = -1; LB.best = -1; LB.bestErr = ''; LB.bestTry = 0; LB.posted = 0;
+  LB.rows = null; LB.rank = -1;
+  S.recordPending = false; S.recordPrev = 0; S.newRecordShown = false;
+  lbMineBest(function () { if (S.best > 0) lbRecord(); });
   if (uiOpenId() === 'lbScreen') lbFetch();
   return n;
 }
@@ -156,9 +163,21 @@ function openUi(id) {
   return id;
 }
 
-/* ---------------- таблица лидеров ---------------- */
+/* ---------------- таблица лидеров ----------------
+   LB.sent   — сколько уже ушло в базу в этом заходе (хуже не шлём);
+   LB.best   — сколько об ЭТОМ имени знает БАЗА (-1 = ещё не спрашивали). Это и
+               есть точка сравнения для «новый рекорд или нет»: на телефоне
+               localStorage пустой, а рекорд с компьютера живёт в таблице,
+               поэтому игра меряет очки по базе, а не по пустому кэшу.
+   LB.posted — сколько заявок отправили МЫ (не путать с «в базе это уже есть»);
+   LB.bestBusy / bestTry / bestErr — состояние запроса личного рекорда. */
 var LB = { rows: null, err: '', busy: 0, sent: -1, lastTry: 0, lastFetch: 0,
-           want: null, timer: 0, rank: -1 };
+           want: null, timer: 0, rank: -1,
+           best: -1, posted: 0, bestBusy: 0, bestTry: 0, bestErr: '' };
+
+/* Ключ строки в базе: имя в нижнем регистре (так же, как его считает
+   scores_submit в supabase/schema.sql). */
+function lbKey(name) { return String(name || '').trim().toLowerCase(); }
 
 function lbCfg() {
   var c = {}, src = (CFG.runtime && CFG.runtime.leaderboard) || CFG.leaderboard || {};
@@ -175,7 +194,11 @@ function lbConfigured() {
 }
 function lbEnabled() { return !!lbCfg().enabled; }
 
-function lbRpc(name, body, done) {
+/* Единая дверца в PostgREST: POST для RPC и GET для чтения строки. Заголовки
+   одни и те же (apikey + Bearer), keepalive — чтобы заявка рекорда успела
+   уйти, когда вкладку уже закрывают. Таймаут свой: без него висящий запрос
+   держит за собой LB.busy и игра больше ничего не шлёт. */
+function lbSend(method, path, body, done) {
   var c = lbCfg();
   if (!window.fetch) { done('браузер без fetch', null); return; }
   var settled = false, timer = null;
@@ -186,21 +209,77 @@ function lbRpc(name, body, done) {
     done(err, data);
   }
   timer = setTimeout(function () { finish('нет ответа', null); }, c.timeoutMs);
-  /* keepalive: отправка рекорда на pagehide успевает уйти, когда страницу
-     уже закрывают */
   try {
-    window.fetch(c.url + '/rest/v1/rpc/' + name, {
-      method: 'POST',
+    var opt = { method: method,
       headers: { 'Content-Type': 'application/json', 'apikey': c.anonKey, 'Authorization': 'Bearer ' + c.anonKey },
-      body: JSON.stringify(body),
-      keepalive: true
-    }).then(function (r) {
+      keepalive: true };
+    if (body !== null && body !== undefined) opt.body = JSON.stringify(body);
+    window.fetch(c.url + path, opt).then(function (r) {
       if (!r.ok) {
         return r.text().then(function (t) { finish('ошибка ' + r.status + ' ' + String(t || '').slice(0, 90), null); });
       }
       return r.json().then(function (j) { finish(null, j); });
     })["catch"](function (e) { finish((e && e.message) || 'сеть недоступна', null); });
   } catch (e) { finish((e && e.message) || 'сеть недоступна', null); }
+}
+function lbRpc(name, body, done) { return lbSend('POST', '/rest/v1/rpc/' + name, body, done); }
+
+/* ---------------- личный рекорд игрока (синхронизация кэша с базой) --------
+   Локальный кэш (localStorage) привязан к браузеру: сыграл с телефона — и там
+   рекорда нет, хотя в таблице он лежит. Значит сравнивать очки надо не с
+   пустым кэшем, а с тем, что знает база. Основной путь — RPC scores_best;
+   если в базе её ещё нет (не перезалили schema.sql — 404), читаем строку
+   напрямую через PostgREST: политика RLS разрешает select всем. */
+function applyRemoteBest(score, src) {
+  var v = Math.floor(+score || 0);
+  if (v > Math.max(LB.best, 0)) LB.best = v;
+  if (v <= 0) { lbRenderNote(); return false; }
+  /* в базе это уже есть → слать нечего: шлюз «хуже не шлём» считается и по
+     sent, и по тому, что база подтвердила */
+  if (v > LB.sent) LB.sent = v;
+  var grew = v > S.best;
+  if (grew) {
+    /* кэш подтягивается к базе, а не наоборот. Флаг «побили старый рекорд»,
+       выставленный от устаревшего локального значения, теперь неверен */
+    if (S.recordPending && S.score <= v) S.recordPending = false;
+    if (S.recordPrev < v) S.recordPrev = v;
+    S.best = v;
+    saveBestLocal();          // чтобы офлайн следующий заход стартовал с правды
+    refreshBestHud();
+  }
+  lbRenderNote();
+  if (uiOpenId() === 'lbScreen') lbRender();
+  return grew;
+}
+
+function lbMineBest(done) {
+  done = done || function () {};
+  if (!lbConfigured() || !playerNameSet()) { done('имя не задано'); return false; }
+  if (LB.bestBusy) { done('уже грузим'); return false; }
+  var c = lbCfg();
+  if (LB.best >= 0 && c.bestSyncMs > 0 && nowS() * 1000 - LB.bestTry < c.bestSyncMs) { done(null); return false; }
+  LB.bestBusy = 1; LB.bestTry = nowS() * 1000; LB.bestErr = '';
+  lbRpc(c.rpcBest, { p_player: playerName() }, function (err, data) {
+    LB.bestBusy = 0;
+    if (!err) {
+      var row = (data && data.length) ? data[0] : null;
+      if (!row) LB.best = Math.max(LB.best, 0);   // строки нет: база знает ноль
+      applyRemoteBest(row ? row.score : 0, 'rpc');
+      done(null);
+      return;
+    }
+    /* 404 = RPC в базе нет (schema.sql не перезалили) → читаем строку напрямую */
+    if (String(err).indexOf('404') < 0) { LB.bestErr = err; done(err); return; }
+    lbSend('GET', '/rest/v1/scores?select=score,player&player_key=eq.' +
+      encodeURIComponent(lbKey(playerName())) + '&limit=1', null, function (err2, data2) {
+      if (err2) { LB.bestErr = err2; done(err2); return; }
+      var row2 = (data2 && data2.length) ? data2[0] : null;
+      if (!row2) LB.best = Math.max(LB.best, 0);
+      applyRemoteBest(row2 ? row2.score : 0, 'rest');
+      done(null);
+    });
+  });
+  return true;
 }
 
 function lbFetch(done) {
@@ -222,6 +301,10 @@ function lbFetch(done) {
         var r = data[i];
         LB.rows.push({ p: String(r.player || '?'), s: Math.round(+r.score || 0) });
       }
+      /* заодно подтягиваем личный рекорд из этой же выдачи: если игрок в
+         списке, отдельный запрос за его значением не нужен */
+      var mr = lbMine();
+      if (mr > 0) { LB.bestTry = nowS() * 1000; applyRemoteBest(LB.rows[mr - 1].s, 'top'); }
     }
     lbRender();
     done(err);
@@ -267,21 +350,27 @@ function lbRenderNote() {
     t.push(mine > 0 ? ('Твоё место — ' + mine + ' из ' + LB.rows.length + '.')
                     : 'Тебя пока нет в первой ' + LB.rows.length + (' (твой рекорд: ' + S.best + ').'));
   } else if (lbConfigured() && !LB.busy && !LB.err) t.push('Таблица пока пуста — сыграй заход и рекорд появится сам.');
-  if (LB.sent > 0) t.push('Отправлено в таблицу: ' + LB.sent);
+  /* «отправлено» и «в таблице уже лежит» — разные вещи: второе игра узнаёт из
+     базы и на том устройстве, где ничего не отправляла */
+  if (LB.posted > 0) t.push('Отправлено в таблицу: ' + LB.sent);
+  else if (LB.best > 0) t.push('В таблице у тебя: ' + LB.best + '.');
+  if (LB.bestErr) t.push('Личный рекорд не получен: ' + LB.bestErr);
   var s = t.join(' ');
   if (note._t !== s) { note._t = s; note.textContent = s; }
 }
 
 /* Отправка рекорда. Дёргается из js4: при новом личном рекорде (addScore) и
    в saveBest (пауза, рестарт, закрытие страницы). Пороги minScore/maxScore —
-   те же, что проверяет база: нечего слать мусор. */
+   те же, что проверяет база: нечего слать мусор. «Хуже не шлём» считается и по
+   своим отправкам, и по тому, что база уже знает про это имя (LB.best): заявка
+   с телефона на 300 очков поверх рекорда в 9000 не нужна вовсе. */
 function lbSubmit(score, seconds, force) {
   if (!lbConfigured()) return false;
   var c = lbCfg();
   score = Math.floor(+score || 0); seconds = Math.floor(+seconds || 0);
   if (score < c.minScore || score > c.maxScore) return false;
-  LB.want = { s: score, t: seconds };
-  if (!force && score <= LB.sent) { LB.want = null; return false; }
+  LB.want = { s: score, t: seconds, f: !!force };
+  if (!force && score <= Math.max(LB.sent, LB.best)) { LB.want = null; return false; }
   var wait = LB.lastTry + c.minSubmitMs - nowS() * 1000;
   if (!force && LB.busy) return false;
   if (!force && wait > 0) {
@@ -295,7 +384,7 @@ function lbFlushSubmit() {
   var w = LB.want;
   LB.want = null;
   if (!w || !lbConfigured()) return false;
-  if (w.s <= LB.sent) return false;
+  if (!w.f && w.s <= Math.max(LB.sent, LB.best)) return false;
   LB.busy = 1;
   LB.lastTry = nowS() * 1000;
   lbRpc(lbCfg().rpcSubmit, { p_player: playerName(), p_score: w.s, p_seconds: w.t }, function (err, data) {
@@ -306,8 +395,13 @@ function lbFlushSubmit() {
       return;
     }
     LB.sent = Math.max(LB.sent, w.s);
+    LB.best = Math.max(LB.best, w.s);   // база подтвердила: там теперь не меньше
+    LB.posted++;
     LB.rank = data && data.rank ? Math.round(+data.rank) : -1;
-    toast('РЕКОРД В ТАБЛИЦЕ', playerName() + ' · ' + w.s + (LB.rank > 0 ? ' · место ' + LB.rank : ''));
+    /* Тост только при явной просьбе (force). Обычная отправка идёт, пока счёт
+       растёт, то есть каждые несколько секунд, и «РЕКОРД В ТАБЛИЦЕ» мелькал бы
+       пеленой. Про сам рекорд говорит один тост от flushRecordToast (js4). */
+    if (w.f) toast('РЕКОРД В ТАБЛИЦЕ', playerName() + ' · ' + w.s + (LB.rank > 0 ? ' · место ' + LB.rank : ''));
     LB.lastFetch = 0;
     if (uiOpenId() === 'lbScreen') lbFetch();
     else lbRenderNote();
@@ -317,10 +411,12 @@ function lbFlushSubmit() {
 
 /* Единственная точка, откуда игра говорит «у меня новый рекорд»: её зовёт
    js4 из addScore и из saveBest. Дальше решает таблица — пороги, пауза
-   между заявками и наличие базы. */
+   между заявками и наличие базы. Порог СРАВНЕНИЯ — не локальный кэш, а то,
+   что уже лежит в базе: иначе на новом устройстве каждая сотня очков
+   считалась бы новым рекордом. */
 function lbRecord() {
   if (!lbConfigured()) return false;
-  if (S.best <= LB.sent) return false;
+  if (S.best <= Math.max(LB.sent, LB.best)) return false;
   return lbSubmit(S.best, S.playTime);
 }
 
@@ -370,6 +466,11 @@ bindMetaUi();
 if (lbEnabled() && lbConfigured()) {
   /* первую загрузку не делаем молча: игрок может вообще не открыть РЕКОРДЫ */
   LB.sent = -1;
+  /* личный рекорд спрашиваем СРАЗУ, до первого начисленного очка: на другом
+     устройстве localStorage пустой, и без значения из базы игра звала бы
+     «новым рекордом» любую мелочь. Панель РЕКОРДЫ для этого открывать не
+     нужно — сравнение должно работать, даже если игрок её не видит. */
+  if (playerNameSet()) lbMineBest();
 }
 lbRenderNote();
 

@@ -80,6 +80,10 @@ if (!webglAvailable()) {
 var S = {
   phase: 'start',          // start | play | pause
   score: 0, best: 0,
+  /* оповещение о рекорде: addScore выставляет recordPending (и помнит prev —
+     какой рекорд был побит), а тост выходит один раз, когда палец замолчал
+     (flushRecordToast в js4). newRecordShown = «тост этого захода уже был» */
+  newRecordShown: false, recordPending: false, recordPrev: 0,
   comboTier: 0, combo: 1, fastTime: 0,
   lastScratchT: -10,
   pointerT: 0,                         // последний любой ход курсора/пальца (для «сна»)
@@ -131,7 +135,7 @@ S.name = '';
 try { S.best = parseInt(localStorage.getItem(String(cfgGet('bestKey', 'scratch3d_best'))) || '0', 10) || 0; } catch (e) { S.best = 0; }
 
 /* ---------------- AUDIO ----------------
-   AU.clip — декодированные встроенные сэмплы (см. CLIP_B64 ниже),
+   AU.clip — декодированные голоса (см. CLIP_URL / CLIP_B64 ниже),
    AU.mex — играющая музыка «мексиканца», AU.synth — её синтезаторный
    запасной путь, AU.snore — храп в «режиме сна». */
 var AU = { ctx: null, master: null, noise: null, pink: null, muted: false,
@@ -139,15 +143,21 @@ var AU = { ctx: null, master: null, noise: null, pink: null, muted: false,
            clip: {}, clipReq: {}, clipWant: {}, clipErr: {}, mex: null, jew: null,
            synth: null, snore: null };
 
-/* ---------------- ВСТРОЕННЫЕ ЗВУКИ ----------------
-   Игру просят держать в ОДНОМ файле, поэтому все сэмплы (голос Игоря,
-   мексиканская музыка, реплика «ювелир») едут внутри страницы
-   как base64. Токены ниже
-   заменяет сборщик (build.js читает m4a из корня проекта), так что в
-   исходниках нет мегабайтной строки, а в index.html нет ни одной ссылки
-   на внешний звук. Пустая строка = файла не было → работают синтезированные
-   запасные варианты (sadHorn / mariachiSynth / crystalPing). */
+/* ---------------- ГОЛОСА ----------------
+   Голоса (Игорь, марьячи, реплика «ювелир») лежат РЯДОМ со страницей файлами:
+   сборщик кладёт их в dist/media/ (build.audioDir), а в код уходят только
+   относительные пути вместо токенов __AUDIO_URL_… . Игра берёт файл по fetch
+   при первом запуске звука и декодирует в AudioBuffer. На GitHub Pages файл
+   отдаётся с того же адреса, что и страница, поэтому CORS не мешает.
+   Зачем так: index.html весит втрое меньше и грузится сразу, а ~0.5 МБ речи
+   качаются только тогда, когда событие реально началось (а у половины заходов
+   не начинается ни одно). Честная цена: если открыть index.html двойным
+   кликом (file://), fetch локальный файл не отдаёт — там играют синтезированные
+   запасные варианты; полный звук локально даёт node tools/serve.js.
+   CLIP_B64 — запасной путь (build.audioInline = true): есть base64 в токене —
+   берём его, сеть не трогаем вовсе. */
 var CLIP_B64 = { igor: '__AUDIO_IGOR__', mex: '__AUDIO_MEX__', jew: '__AUDIO_JEW__' };
+var CLIP_URL = { igor: '__AUDIO_URL_IGOR__', mex: '__AUDIO_URL_MEX__', jew: '__AUDIO_URL_JEW__' };
 
 function b64ToBuf(b64) {
   if (!b64) return null;
@@ -158,19 +168,38 @@ function b64ToBuf(b64) {
   } catch (e) { return null; }
 }
 /* Декод делаем один раз на контекст: событие может начаться через минуту
-   после старта, а декодирование асинхронное — поэтому оба сэмпла просим
+   после старта, а декодирование асинхронное — поэтому все сэмпла просим
    сразу при старте звука, а не в момент события. */
-function clipLoad(name) {
-  if (!AU.ctx || AU.clipReq[name] || AU.clip[name] !== undefined) return;
-  var ab = b64ToBuf(CLIP_B64[name]);
-  if (!ab) { AU.clip[name] = null; return; }
-  AU.clipReq[name] = 1;
+function clipDecode(ab, name) {
   try {
     AU.ctx.decodeAudioData(ab,
       function (buf) { AU.clip[name] = buf; AU.clipReq[name] = 0; clipFlush(name); },
       function (e) { AU.clip[name] = null; AU.clipReq[name] = 0;
         AU.clipErr[name] = (e && e.name ? e.name : 'decode-failed'); });
-  } catch (e) { AU.clip[name] = null; AU.clipReq[name] = 0; }
+  } catch (e) { AU.clip[name] = null; AU.clipReq[name] = 0; AU.clipErr[name] = 'decode-threw'; }
+}
+function clipSrc(name) { return CLIP_B64[name] ? 'base64' : (CLIP_URL[name] || ''); }
+function clipLoad(name) {
+  if (!AU.ctx || AU.clipReq[name] || AU.clip[name] !== undefined) return;
+  var ab = b64ToBuf(CLIP_B64[name]);
+  if (ab) { clipDecode(ab, name); return; }
+  if (CLIP_B64[name]) { AU.clip[name] = null; AU.clipErr[name] = 'bad-base64'; return; }
+  /* вшитого звука нет → качаем файл рядом со страницей */
+  var url = CLIP_URL[name];
+  if (!url) { AU.clip[name] = null; AU.clipErr[name] = 'no-src'; return; }
+  if (!window.fetch) { AU.clip[name] = null; AU.clipErr[name] = 'no-fetch'; return; }
+  AU.clipReq[name] = 1;
+  try {
+    window.fetch(url, { credentials: 'same-origin' }).then(function (r) {
+      if (!r.ok) throw new Error('http ' + r.status);
+      if (r.arrayBuffer) return r.arrayBuffer();
+      return r.blob().then(function (b) { return b.arrayBuffer(); });
+    }).then(function (buf) { clipDecode(buf, name); })
+      ["catch"](function (e) {
+        AU.clip[name] = null; AU.clipReq[name] = 0;
+        AU.clipErr[name] = (e && e.message) ? e.message : 'load-failed';
+      });
+  } catch (e) { AU.clip[name] = null; AU.clipReq[name] = 0; AU.clipErr[name] = 'load-threw'; }
 }
 /* Если событие началось раньше, чем сэмпл декодировался, просьба сыграть
    откладывается в AU.clipWant и исполняется, как только буфер готов. */

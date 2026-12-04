@@ -27,16 +27,16 @@ jobs:
         with:
           node-version: '20'
 
-      # Логика проверяется без браузера и без сборки: 72 проверки за ~0.2 с вместо
+      # Логика проверяется без браузера и без сборки: 78 проверок за ~0.2 с вместо
       # ~200 с headless-прогонов, поэтому шаг стоит ПЕРЕД Chrome — сломанное правило
       # видно сразу. Числа фиксированные (как ok=82/82 в прогонах ниже): шаблон вида
       # tests=([0-9]+)/\1 принял бы и tests=0/0, то есть CI был бы зелёным, если бы
       # файл тестов вообще не загрузился. Добавили или убрали проверку — синхронно
-      # правьте это число, сводку в tools/test.js и строку «7 файлов, 72 проверки»
+      # правьте это число, сводку в tools/test.js и строку «8 файлов, 78 проверок»
       # в AGENTS.md. known-bug=0 держит планку и по живым багам: xfail, заявленный в
       # EXPECTED_XFAILS, красит шаг, пока баг не починен (эквивалентно --strict).
       - name: Unit — логика без браузера
-        run: node tools/test.js --expect="failed=0 known-bug=0 tests=72"
+        run: node tools/test.js --expect="failed=0 known-bug=0 tests=78"
 
       - name: Chrome
         run: |
@@ -45,6 +45,22 @@ jobs:
 
       - name: Build (без Supabase — таблица лидеров просто скрыта)
         run: node tools/build.js
+
+      # Голоса едут ОТДЕЛЬНЫМИ файлами рядом со страницей (dist/media/), а не
+      # base64 внутри index.html. Значит копия обязана быть байт в байт:
+      # обрезанный файл выглядит как «звук просто не играет». Плюс в артефакте
+      # не должно остаться niezаменённых токенов сборки.
+      - name: Звук рядом со страницей (копия целая)
+        run: |
+          ls -l dist/media
+          for f in audio/*.m4a; do
+            b=$(basename "$f")
+            cmp "$f" "dist/media/$b" || { echo "dist/media/$b отличается от $f"; exit 1; }
+          done
+          if grep -q '__AUDIO' dist/index.html; then
+            echo "в dist/index.html остались токены сборки __AUDIO…"; exit 1
+          fi
+          echo "media: ok"
 
       # Отладочные хуки обязаны остаться в debug-сборке: попади они в боевой
       # артефакт — любой посетитель получит доступ к внутренностям игры.
@@ -94,18 +110,24 @@ jobs:
       - name: Checks — весь интерактив
         run: node tools/check.js dist/debug.html interactive_inject.js --budget=120000 --expect="ok=8[01]/81 bad=none"
 
-      # ok=82/82 фиксировано, а не обратным списком ok=([0-9]+)/\1: шаблон с \1
+      # ok=125/125 фиксировано, а не обратным списком ok=([0-9]+)/\1: шаблон с \1
       # принимает и пустой прогон ok=0/0, то есть CI был бы зелёным, если бы
       # проверка внутри инжекта вообще не дошла до своих проверок.
       - name: Checks — имя, ПОМОЩЬ, таблица лидеров
-        run: node tools/check.js dist/debug.html meta_inject.js --budget=60000 --expect="ok=82/82 bad=none"
+        run: node tools/check.js dist/debug.html meta_inject.js --budget=60000 --expect="ok=127/127 bad=none"
 
-      - name: Checks — вшитый звук (целостность base64)
-        run: node tools/check.js dist/debug.html clips_inject.js --budget=1500000 --timeout=200000 --expect="ok=111"
+      # Звук теперь НЕ внутри html: файлы лежат в media/ и грузятся по
+      # относительному пути. Прогон подаёт dist/ по http, поэтому fetch работает
+      # ровно так же, как на Pages. ck= — контрольная сумма скачанных байт, её
+      # в инжекте считают из реального ответа сервера.
+      - name: Checks — звук рядом со страницей (загрузка и декодирование)
+        run: node tools/check.js dist/debug.html clips_inject.js --budget=1500000 --timeout=200000 --expect="ok=111.*st=ok/ok/ok.*ck=[0-9]"
 
       - name: Артефакт
         uses: actions/upload-artifact@v4
         with:
           name: scratch-simulator-3d
-          path: dist/index.html
+          path: |
+            dist/index.html
+            dist/media
           if-no-files-found: error

@@ -50,6 +50,29 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- ---------------------------------------------------------------------------
+--  scores_best(p_player) — личный рекорд одного имени: значение, время и место.
+--  Нужен клиенту, чтобы сравнивать очки не с пустым локальным кэшем, а с тем,
+--  что уже лежит в базе: рекорд, выбитый на компьютере, на телефоне не должен
+--  выглядеть как «рекорда нет». Пустой ответ = строки нет, это не ошибка.
+--  Если функцию не перезалить, игра честно прочитает строку напрямую через
+--  PostgREST (select открыт политикой RLS) — со старой схемой всё работает,
+--  просто вторым запросом.
+--  Колонки таблицы здесь квалифицированы (s. / t.): OUT-колонки player/score/
+--  rank — они же переменные, голый score дал бы 42702 ambiguous.
+-- ---------------------------------------------------------------------------
+create or replace function public.scores_best(p_player text)
+returns table (player text, score bigint, play_seconds integer, rank bigint)
+language sql stable security definer set search_path = public as $$
+  select s.player,
+         s.score,
+         s.play_seconds,
+         (select count(*) + 1 from public.scores t where t.score > s.score) as rank
+    from public.scores s
+   where s.player_key = lower(btrim(coalesce(p_player, '')))
+   limit 1;
+$$;
+
+-- ---------------------------------------------------------------------------
 --  scores_submit(p_player, p_score, p_seconds) — единственная дверь на запись.
 --  Возвращает итоговую строку игрока и его место: (player, score, rank).
 --  Старый рекорд никогда не ухудшается: если прислали меньше, строка просто
@@ -117,5 +140,6 @@ end;
 $$;
 
 grant execute on function public.scores_top(integer)    to anon, authenticated;
+grant execute on function public.scores_best(text)     to anon, authenticated;
 grant execute on function public.scores_submit(text, bigint, integer) to anon, authenticated;
 revoke insert, update, delete on public.scores from anon, authenticated;

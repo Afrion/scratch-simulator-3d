@@ -13,7 +13,9 @@
    TITLE: … и выходит 0, если заголовок найден, 1 — если нет.
    По умолчанию страница подаётся Chrome по http://127.0.0.1 (со своего
    мини-сервера): на file:// браузер не хранит куки, а кука с именем игрока
-   — часть игры. --file возвращает старый файловый режим. */
+   — часть игры. --file возвращает старый файловый режим. Тот же сервер
+    отдаёт и соседние файлы игры из dist/ (media/*.m4a), поэтому проверка
+    звука честно грузит их по относительным путям. */
 const fs = require('fs'), p = require('path'), os = require('os'), cp = require('child_process');
 
 const TOOL = __dirname;
@@ -189,11 +191,27 @@ if (!useHttp) {
   finish('file:///' + tmp.replace(/\\/g, '/') + qs, null);
 } else {
   const http = require('http');
+  const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
+                  '.json': 'application/json', '.png': 'image/png', '.m4a': 'audio/mp4',
+                  '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
+  /* Страница прогона лежит в dist/, и игра берёт оттуда же соседние файлы —
+     голоса из media/. Поэтому сервер отдаёт всё ВНУТРИ dist(): наружу путь не
+     выпускается (проверка через relative), а 404 остаётся 404. */
   const srv = http.createServer((req, res) => {
     const f = decodeURIComponent(req.url.split('?')[0]);
-    if (f !== '/' + p.basename(tmp)) { res.writeHead(404); res.end('404'); return; }
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end(fs.readFileSync(tmp));
+    let fp = null;
+    if (f === '/' + p.basename(tmp)) fp = tmp;
+    else {
+      const rel = p.relative(DIST, p.join(DIST, f));
+      if (rel && rel !== '..' && !rel.startsWith('..' + p.sep) && !p.isAbsolute(rel)) {
+        const cand = p.join(DIST, rel);
+        if (fs.existsSync(cand) && fs.statSync(cand).isFile()) fp = cand;
+      }
+    }
+    if (!fp) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('404 ' + f); return; }
+    res.writeHead(200, { 'Content-Type': TYPES[p.extname(fp)] || 'application/octet-stream',
+                         'Cache-Control': 'no-store' });
+    res.end(fs.readFileSync(fp));
   });
   srv.on('error', function (e) { console.log('SERVER: ' + e.message); try { fs.unlinkSync(tmp); } catch (x) {} process.exit(1); });
   srv.listen(0, '127.0.0.1', function () {

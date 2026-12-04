@@ -462,20 +462,20 @@
       /* ---- 14. встроенные клипы: декодирование завершилось? ---- */
       var c = d.clips();
       /* В headless decodeAudioData успевает стартовать, но не закончиться:
-         старт («st») проверяем здесь, а ЦЕЛОСТНОСТЬ вшитых файлов меряет
-         clips_inject.js (побайтовый хеш base64 против файлов на диске). */
-      if (c.igor < 0 && c.st[0] === 'wait' && !c.err[0] && c.len[0] > 20000) {
-        L.push('skip:clip_igor[decode-wait len=' + c.len[0] + ']');
+         старт («st») проверяем здесь, а ЦЕЛОСТНОСТЬ файлов звука меряет
+         clips_inject.js: он реально качает media/*.m4a и считает байты). */
+      if (c.igor < 0 && c.st[0] === 'wait' && !c.err[0] && !!c.src[0]) {
+        L.push('skip:clip_igor[decode-wait src=' + c.src[0] + ']');
       } else {
         ok(c.igor > 0.8 && c.igor < 1.4, 'clip_igor', JSON.stringify(c));
       }
-      if (c.mex < 0 && c.st[1] === 'wait' && !c.err[1] && c.len[1] > 300000) {
-        L.push('skip:clip_mex[decode-wait len=' + c.len[1] + ']');
+      if (c.mex < 0 && c.st[1] === 'wait' && !c.err[1] && !!c.src[1]) {
+        L.push('skip:clip_mex[decode-wait src=' + c.src[1] + ']');
       } else {
         ok(c.mex > 12 && c.mex < 18, 'clip_mex', c.mex);
       }
-      if (c.jew < 0 && c.st[2] === 'wait' && !c.err[2] && c.len[2] > 100000) {
-        L.push('skip:clip_jew[decode-wait len=' + c.len[2] + ']');
+      if (c.jew < 0 && c.st[2] === 'wait' && !c.err[2] && !!c.src[2]) {
+        L.push('skip:clip_jew[decode-wait src=' + c.src[2] + ']');
       } else {
         ok(c.jew > 1 && c.jew < 20, 'clip_jew', c.jew);
       }

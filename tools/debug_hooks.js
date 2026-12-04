@@ -48,11 +48,17 @@
         n = nm[i]; c = AU.clip[n];
         o[n] = c ? +c.duration.toFixed(2) : -1;
         o.st = (o.st || []).concat([c === undefined ? "wait" : (c === null ? "fail" : "ok")]);
-        o.len = (o.len || []).concat([CLIP_B64[n].length]);
+        o.len = (o.len || []).concat([CLIP_B64[n].length || 0]);
+        o.src = (o.src || []).concat([clipSrc(n)]);
+        o.url = (o.url || []).concat([CLIP_URL[n] || ""]);
         o.err = (o.err || []).concat([AU.clipErr[n] || ""]);
       }
-      o.ctx = AU.ctx ? AU.ctx.state : "none"; o.head = CLIP_B64.mex.slice(0, 12); return o; },
+      o.ctx = AU.ctx ? AU.ctx.state : "none";
+      o.head = CLIP_B64.mex ? CLIP_B64.mex.slice(0, 12) : (CLIP_URL.mex || ""); return o; },
     b64s: function (n) { return CLIP_B64[n] || ""; },
+    clipUrls: function () { var nm = ["igor", "mex", "jew"], o = [];
+      for (var i = 0; i < nm.length; i++) o.push(CLIP_URL[nm[i]] || ""); return o; },
+    clipSrc: function (n) { return clipSrc(n); },
     loadClips: function () { audioInit(); clipLoad("igor"); clipLoad("mex"); clipLoad("jew"); },
     music: function (on) { if (on) mariachiStart(); else mariachiStop(); },
     snore: function (on) { if (on) snoreStart(); else snoreStop(); },
@@ -70,11 +76,20 @@
     open: function (id) { openUi(id); }, close: function () { closeUi(); },
     uiOpen: function () { return uiOpenId(); },
     lb: function () { return { on: lbConfigured(), rows: LB.rows, err: LB.err, sent: LB.sent,
-      busy: LB.busy, mine: lbMine() }; },
+      busy: LB.busy, mine: lbMine(), best: LB.best, posted: LB.posted, bestErr: LB.bestErr || "" }; },
     lbFetch: function (done) { lbFetch(done); },
     lbSubmit: function (s, t, force) { return lbSubmit(s, t, force); },
+    /* единственный сигнал «есть чем гордиться»: его зовёт addScore/saveBest,
+       а решает таблица (пороги, пауза, «хуже не шлём» по sent И по базе) */
+    lbRecord: function () { return lbRecord(); },
+    lbBest: function (done) { return lbMineBest(done); },
     lbRender: function () { lbRender(); },
     lbState: function () { return LB; },
+    /* оповещение о рекорде: оно копится («игрок побил свой рекорд») и
+       выходит ОДИН тост, когда палец замолчал (или на паузе/рестарте) */
+    rec: function () { return { pending: !!S.recordPending, prev: S.recordPrev || 0,
+      shown: !!S.newRecordShown, quiet: REC_QUIET, sent: LB.sent, inTable: LB.best }; },
+    recFlush: function (force) { return flushRecordToast(!!force); },
     bb: function () { sacGeo.computeBoundingBox(); var b = sacGeo.boundingBox;
       return [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z, b.min.y]; },
     apply: function () { wobApply(); }, reset: function () { wobReset(); }, wbase: wobBase, wl: wobWL, wr: wobWR, wn: wobWN, wb: wobWB, bl: wobBL, br: wobBR, dwt: wobDent
