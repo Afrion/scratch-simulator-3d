@@ -4,7 +4,7 @@
    (золото x10, лёд −1, земля x2, Игорь x0.5, мексиканец x7 — и НИКАКИХ правых тостов
    у событий), правило «очки только по золоту», реакция на холод, пасхалка «Сверхзуд»,
    достижения, пауза, рестарт, ОТСУТСТВИЕ Zen-режима. Протокол — в <title>.
-   Запуск:  & _build\chkrun.ps1 debug.html interactive_inject.js 120000             */
+   Запуск:  node tools/check.js dist/debug.html interactive_inject.js --budget=120000             */
 (function () {
   var L = [], errs = [], toasts = [], tries = 0;
   window.onerror = function (m, s, l) { errs.push('' + m + '@' + l); };

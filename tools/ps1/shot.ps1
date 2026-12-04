@@ -1,4 +1,4 @@
-# Скриншот вида игры в headless Chrome.
+﻿# Скриншот вида игры в headless Chrome.
 # Использование: pwsh tools/ps1/shot.ps1 front|side|back|close|left|top|bottom|under|playA|playB [dist] [inject]
 param([string]$view = 'front', [double]$dist = 3.2, [string]$inject = 'shot_inject.js')
 . (Join-Path $PSScriptRoot '_common.ps1')

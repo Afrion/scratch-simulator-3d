@@ -1,4 +1,4 @@
-# Скриншот debug-сборки с инжектом gc_inject.js (события).
+﻿# Скриншот debug-сборки с инжектом gc_inject.js (события).
 # Использование: pwsh tools/ps1/shotgc.ps1 <gold|gold0|ice|igor|mex|quake|jew|none> "x,y,z,tx,ty,tz" out.png ['{"rough":0.24}'] [inject.js] [budgetMs]
 param([string]$mode = 'gold', [string]$pos = '1.30,0.58,4.25,0,0.08,0', [string]$out = 'gc_shot.png',
       [string]$gp = '-', [string]$injName = 'gc_inject.js', [int]$budget = 14000)

@@ -3,7 +3,7 @@
    ставим S.quake = 1 (как в startEvent) и крутим 6 секунд по 1/60.
    Отчёт: размах каждой доли (мм сцены → см через CM), максимум по модулю
    против лимитов T_LIM/NET_LIM/BODY_LIM, NaN, изменение габарита меша.
-   Запуск: & _build\chkrun.ps1 debug.html quake_inject.js                   */
+   Запуск: node tools/check.js dist/debug.html quake_inject.js                   */
 (function () {
   var tries = 0, errs = [];
   window.onerror = function (m, s, l) { errs.push('' + m + '@' + l); };

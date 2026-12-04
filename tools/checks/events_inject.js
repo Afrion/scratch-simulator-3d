@@ -22,7 +22,7 @@
      - пасхалки: «Сверхзуд» (5 тычков в одно место за 1.5 с, реальные
        pointerdown), кодовое слово «ЧЕСАТЬ», перегрев, сон.
    Протокол — в <title>.  Запуск:
-     & _build\chkrun.ps1 debug.html events_inject.js 120000                     */
+     node tools/check.js dist/debug.html events_inject.js --budget=120000                     */
 (function () {
   var L = [], errs = [], tries = 0;
   window.onerror = function (m, s, l) { errs.push('' + m + '@' + l); };
