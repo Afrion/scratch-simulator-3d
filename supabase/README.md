@@ -80,10 +80,20 @@ curl -s -X POST "$URL/rest/v1/rpc/scores_best" \
 `Could not find the function` — значит схему не перезалили: игра в этом режиме
 читает строку напрямую, но лучше перезалить.
 
-`scores_top` отвечает `200`, а запись — строкой игрока с рангом. Если в ответе
-`400` с `invalid regular expression` или `column reference "score" is ambiguous`,
-в базе висит старая версия функции: перезалить `schema.sql` ещё раз и посмотреть тело
-через `select prosrc from pg_proc where proname = 'scores_submit';`.
+`scores_top` отвечает `200`, а запись — строкой игрока с рангом. Типовые ошибки
+ответа разобраны в следующем разделе.
+
+## Почему база отвечает ошибкой
+
+- Класс имени — POSIX ARE, а не PCRE: `\p{L}` Postgres не понимает вообще, писать
+  `[:alpha:]`/`[:digit:]`, дефис — последним знаком. Ошибка всплывает при ПЕРВОМ
+  вызове функции: `400 … invalid regular expression: invalid escape \ sequence`.
+- OUT-колонки `player/score/rank` в plpgsql — это ещё и переменные функции, голый
+  `where score > rec.score` даёт `42702 column reference "score" is ambiguous`;
+  колонки таблицы квалифицировать: `t.score`.
+- Файл в репозитории базу не меняет: после правки функцию надо перезалить в SQL
+  Editor. Какая версия лежит в базе — `select prosrc from pg_proc where
+  proname = 'scores_submit';`.
 
 ## Правдоподобность, а не античит
 

@@ -31,24 +31,23 @@
 - Голоса — **файлы**, а не base64: `dist/index.html` без `dist/media/*.m4a` = тишина
   (игра не падает, клипы просто не грузятся), потому на Pages обязан уезжать весь `dist/`.
 - Открыть html двойным кликом (`file://`) — тоже тишина: `fetch` по `file:` запрещён,
-  играют лишь синтезированные запасы (`sadHorn`/`mariachiSynth`/`crystalPing`).
+  играют лишь синтезированные запасы (`sadHorn`, `crystalPing`,
+  `mariachiSynthStart`/`mariachiSynthStop` — `js1_core.js:672,689`).
 - Игра сначала смотрит в `CLIP_B64`, нет — качает `CLIP_URL`; нет файла — пустой токен и
   предупреждение в логе, звук молчит, игра не падает.
 
 ## Как проверять
 
-- Звук чесания проверяется **только** `tools/ps1/audrun.ps1`: офлайн-рендер AudioContext
-  в headless идёт в реальном времени, а виртуальный бюджет его обрывает.
-  Режимы инжекта: `?old=1` (старый рецепт), `?live=1`, `?denim=1` (кожа vs деним),
-  `?hot=1`.
+- Режимы `audio_inject.js`: `?old=1` (старый рецепт), `?live=1`, `?denim=1`
+  (кожа vs деним), `?hot=1`. Команды съёмки и бюджета — в `docs/agents/checks.md`.
 - Клипы у страницы проверяет `clips_inject.js` (качает `media/*.m4a` по тем же URL, что и
   игра, сверяет байты djb2 и декодирует): ожидается `ok=111 dur=1.07/15.17/6.25
   st=ok/ok/ok`, `ck` обязан совпасть с `18322:1694571666|367586:584265779|151898:805423260`;
-  нужен бюджет `1500000` мс, иначе `decodeAudioData` не досчитает длинный `mex`.
+  кроме бюджета `--budget=1500000` обязателен `--timeout=200000` (как в `ci.yml`),
+  иначе `decodeAudioData` не досчитает длинный `mex`.
 - В `events_inject.js` значения `clips=-1/-1/-1 ctx=suspended` в headless — норма
-  (decodeAudioData не успевает, проверки помечены skip); в `meta_inject.js` `T=2`.
-- Хуки: `clips()` (длительности `igor/mex/jew`, −1 = ещё нет, плюс `st` =
-  `wait/fail/ok`, `len` — длина base64 (при звуке файлами = 0), `src`, `url`, `err`,
-  `head`), `clipUrls()`, `clipSrc(n)`, `b64s(n)`, `loadClips()` (грузит все три клипа),
-  `pinkBuf`, `rubVoice`, `rubApply`, `rubStart`, `rubStop`, `rubFrame`, `music(on)`,
-  `snore(on)` — см. `docs/agents/debug-hooks.md`.
+  (decodeAudioData не успевает, проверки помечены skip). В `meta_inject.js` `T` —
+  секунды РЕАЛЬНОГО времени с старта страницы (`meta_inject.js:38`), значение плавает
+  (сейчас 3); в `--expect` его не зашивают.
+- Хуки звука (`clips()`, `clipUrls()`, `clipSrc(n)`, `b64s(n)`, `loadClips()`,
+  `music(on)`, `snore(on)`, `au`, `rub*`) — в `docs/agents/debug-hooks.md`.

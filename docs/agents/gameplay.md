@@ -10,8 +10,8 @@ mode 1 = без множителя события, mode 2 = ровно `base`. �
 `setBonus(mult, secs, label)` / `bonusMult()`. `addScore` держит `S.score >= 0` и
 подсвечивает `#score.neg`; при побитом рекорде ставит **только флаг** `S.recordPending`
 (и `S.recordPrev`) — тост и отправка разобраны в `docs/agents/meta-ui.md`.
-`detectCircle` и пасхалка «десять кругов» УДАЛЕНЫ: вместо них
-`registerTap`/`triggerSuperItch`. `zenSet` и весь zen-режим УДАЛЕНЫ из игры и из хуков.
+`detectCircle` и zen-режима в игре нет; за «сверхзуд» отвечают
+`registerTap`/`triggerSuperItch`.
 
 ## Достижения (`checkAchievements`, семь)
 
@@ -44,16 +44,17 @@ mode 1 = без множителя события, mode 2 = ровно `base`. �
 
 - У события есть ТОЛЬКО баннер `#eventBanner` с текстом из `EVENT_INFO` — тост справа для
   событий запрещён (`events_inject` это ловит).
-- Текст баннера — 3–5 слов, говоривших, что делать или что происходит («Чеши по золоту»,
-  «Не чеши! Жди тепла», «Мексиканец! Чеши быстрее»): пользователь попросил короткие
-  подписи, поэтому правило «текст дословно из ТЗ» для gold/ice БОЛЬШЕ НЕ действует,
-  а длину держит `banner_short` (2–5 слов) + `gold_text`/`ice_text`/`mex_text`/
-  `igor_text`/`quake_text`/`jew_text`.
+- Текст баннера — короткий, говорящий, что делать или что происходит («Чеши по золоту»,
+  «Не чеши! Жди тепла», «Мексиканец! Чеши быстрее»). В коде правило сформулировано как
+  3..4 слова (`js4_game.js:435`), а норму проверяет `banner_short` — 2–5 слов
+  (`events_inject.js:133`) плюс `gold_text`/`ice_text`/`mex_text`/`igor_text`/
+  `quake_text`/`jew_text` (по ключевому слову на событие).
 - Редкость (`rar` в `EVENT_INFO`: 1 обычное, 2 редкое, 3 очень редкое, 4 легендарное)
   красит рамку баннера: `banner(text, color, rar)` вешает на `#eventBanner` класс
   `rar1..rar4` (CSS в `src/hud.css`: своя подсветка `--bc`, у `rar3`/`rar4` — бегущий
   блик), а при `rar >= 4` ещё и осыпает рамку конфетти (`bannerConfetti()` в `js5_loop.js`,
-  34 клочка класса `.confetti.bnr` в `#confetti`, живут 2.2 с).
+  34 клочка класса `.confetti.bnr` в `#confetti`: удаляются через 2200 мс, сама
+  анимация идёт 1.0–1.9 с (`js5_loop.js:83-85`).
   Проверки: `rar_order`, `banner_rar`, `banner_confetti`.
 - В панели ПОМОЩЬ про события нет ни строчки (ни названий, ни шансов, ни множителей) —
   правки шансов и множителей в тексте помощи НЕ требуют (`help_no_events_*`).
@@ -73,7 +74,8 @@ mode 1 = без множителя события, mode 2 = ровно `base`. �
 
 - «СВЕРХЗУД»: 5 `pointerdown` по мешку за 1.5 с с разбросом ≤ 0.8 юнита
   (`TAP_R2 = 0.64` — квадрат расстояния); награда 300 × combo, `S.shake = 0.1`,
-  `S.squeeze = 1`, `irrit → 1.0`, кулдаун `S.tapCool` 15 с.
+  `S.squeeze = 1`, `irrit[i] += 0.85` с клипом до 1 (`js4_game.js:318`), кулдаун
+  `S.tapCool` 15 с.
 - «режим сна»: `IDLE_SLEEP = 45` с, автоповорот 0.1, `spawnZzz`, храп; пробуждение —
   `wakeUp()` +50 и x2 на 5 с.
 - «кодовое слово»: `feedKeyBuffer`, ЧЕСАТЬ/SCRATCH → `confettiBurst` + ровно +1000.
@@ -95,6 +97,6 @@ mode 1 = без множителя события, mode 2 = ровно `base`. �
 `events_inject.js` (127 проверок событий, шансов, баннеров, достижений, пасхалок),
 `interactive_inject.js` (весь интерактив), `gold_score_inject.js` (правило золотого
 яичка: pointermove + независимый подсчёт), `gold_hud_inject.js` (текст баннера/тоста/
-статуса «золота» глазами), `jewel_inject.js`, `quake_inject.js`. Команды и ожидаемые
-заголовки — `docs/agents/checks.md`; физика слоёв — `docs/agents/layers.md`.
-В headless всё, что висит на игровом цикле, надо вызывать напрямую или помечать `skip:`.
+статуса «золота» глазами), `jewel_inject.js`, `quake_inject.js`. Команды, ожидаемые
+заголовки и особенности headless — `docs/agents/checks.md`; физика слоёв —
+`docs/agents/layers.md`.

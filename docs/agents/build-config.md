@@ -31,12 +31,13 @@ node tools/build.js --debug    # → dist/debug.html: window.__DBG, window.__GS
 ```
 
 Сборщик печатает **ЧИСЛО СИМВОЛОВ**, а не байт: кириллица в комментариях в UTF-8 идёт
-по 2 байта. Ориентиры: `dist/index.html` ≈ 283 КБ символов (≈ 341 КБ на диске),
-`dist/debug.html` ≈ 348 КБ на диске.
+по 2 байта. Ориентиры: `dist/index.html` ≈ 283 К символов (≈ 343 КиБ на диске),
+`dist/debug.html` ≈ 290 К символов (≈ 350 КиБ).
 
 Сборка детерминированна: `src/js/js1_core..js6_meta` + `src/shell_head.html` +
 `src/hud.css` дают байт-в-байт тот же `dist/index.html` — при чисто LF рабочем дереве
-(см. `pitfalls.md`). Если после правки исходников артефакт не пересобран, изменения в
+(`.gitattributes`). CRLF ищутся среди `git ls-files` по байту `0x0d` (у `*.m4a` и `*.png`
+он — норма). Если после правки исходников артефакт не пересобран, изменения в
 игре не видны. `dist/` целиком в `.gitignore`, вручную не правится; `dist/debug.html`
 тоже производный — `tools/check.js` соберёт его сам.
 
@@ -59,16 +60,15 @@ node tools/build.js --debug    # → dist/debug.html: window.__DBG, window.__GS
   от корня работают только `meta.…` и явный `runtime.…` (`build.*` странице не нужен).
 - Сравнение идёт по собственным полям (`hasOwnProperty`), иначе путь вроде `meta.toString`
   возвращает нативную функцию вместо дефолта.
-- Всё настраиваемое живёт в `config/default.json`, а не в коде. Ключи: `meta.title`,
-  `meta.version`, `build.cdn`, `build.audio` + `build.audioDir`/`build.audioInline`,
+- Всё настраиваемое живёт в `config/default.json`, а не в коде. Ключи: `meta.version`,
+  `build.cdn`, `build.audio` + `build.audioDir`/`build.audioInline`,
   `runtime.bestKey` (`scratch3d_best`), `runtime.player` (`cookie`, `storeKey`,
-  `cookieDays`, `minLen`, `maxLen`, `fallback`), `runtime.leaderboard` (`url`, `anonKey`,
-  `rpcTop`/`rpcBest`/`rpcSubmit`, `top`, `timeoutMs`, `retryMs`, `minSubmitMs`,
-  `bestSyncMs`, `minScore` = 50, `maxScore` = 20000000), `runtime.debug.cheatPanel`.
+  `cookieDays`, `minLen`, `maxLen`, `fallback`), `runtime.leaderboard` (`enabled` =
+  `true`, `url`, `anonKey`, `rpcTop`/`rpcBest`/`rpcSubmit`, `top`, `timeoutMs`,
+  `minSubmitMs`, `bestSyncMs`, `minScore` = 50, `maxScore` = 20000000),
+  `runtime.debug.cheatPanel`.
 - Ключи Supabase в исходники не вписывать: для разработки — `config/local.json` или
-  `S3D_SUPABASE_URL` / `S3D_SUPABASE_KEY`; для релиза — секреты Actions. Без адреса
-  Supabase `lbConfigured()` возвращает false и сетевых запросов нет вовсе — это штатный
-  режим, а не поломка.
+  `S3D_SUPABASE_URL` / `S3D_SUPABASE_KEY`; для релиза — секреты Actions.
 - Лог сборки печатает `supabase=on|off` и версию: это и есть проверка, что конфиг уехал.
   В `build.*` (пути и режимы сборки) в артефакте быть не должно.
 
@@ -82,7 +82,7 @@ node tools/build.js --debug    # → dist/debug.html: window.__DBG, window.__GS
   `__AUDIO_URL_JEW__` получают относительный путь `media/<имя>`.
 - При `build.audioInline: true` файлы уходят в base64 в токены `__AUDIO_IGOR__` /
   `__AUDIO_MEX__` / `__AUDIO_JEW__` (`CLIP_B64` в `js1_core.js`) — страница живёт одна,
-  но весит ~990 КБ.
+  но весит ≈1.0 МБ: base64 трёх m4a — это 717 080 знаков плюс 283 602 обычных.
 - Игра сначала смотрит в `CLIP_B64`, нет — качает `CLIP_URL` через `fetch` с
   `credentials: 'same-origin'`. Нет файла — пустой токен и предупреждение в логе; звук
   молчит, игра не падает. Чужих доменов для звука быть не должно: на Pages `media/`
@@ -101,6 +101,6 @@ node tools/build.js --debug    # → dist/debug.html: window.__DBG, window.__GS
 - Сборщик сам падает, если в артефакте остался не подставленный токен (`__AUDIO_`,
   `__CFG_JSON__`, `__HUD_CSS__`) — в комментариях их быть не должно.
 - Хуки из `tools/debug_hooks.js` вставляются перед строкой `bindInput();`; сборщик
-  падает, если эта строка пропала. В `dist/index.html` хуков быть не должно.
+  падает, если эта строка пропала.
 - Все id интерфейса объявлены в `src/shell_head.html`; правка HUD = правка
   `src/shell_head.html`, `src/hud.css` **и** `js5_loop.js`/`js6_meta.js` одновременно.

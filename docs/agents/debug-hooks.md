@@ -16,7 +16,8 @@ js1..js6 напрямую. `window.__GS = S` — живое состояние �
 `cam` (camera), `ctl` (controls), `group`, `mesh` (sacMesh), `floor` (floor.position.y),
 `renderer`, `scene`, `geo` (sacGeo), `sacPoint`, `cm` (CM), `dent` (DENT),
 `bb()` → размеры баунд-бокса `[dx, dy, dz, min.y]`,
-`gold` (goldMesh), `gmat` (goldMat), `goldMask()` (булева маска события),
+`gold` (goldMesh), `gmat` (goldMat), `goldMask()` → Float32Array значений маски
+золота по вершинам (тот же буфер `aGold`, не булева маска),
 `goldMaskAt(x,y,z,i)`, `gmaskL`/`gmaskR` (маски золота на вершину), `goldTouchMin`
 (GOLD_TOUCH), `env` (GOLD_ENV), `genvi` (GOLD_ENVI), `goldEdge`, `clight` (coldLight),
 `mist`, `mistSpawn`, `mistUpd`, `dirty()` (пометить цвет грязным).
@@ -46,7 +47,8 @@ js1..js6 напрямую. `window.__GS = S` — живое состояние �
 атрибутов нет), `gemFx(a, t)` (вызов `setGemLook` — непрозрачность слоя и униформы блика),
 `gemObj()` (меш «gem» или null), `gemFlags()` (пять булей шейдерного патча камня —
 появляются только после первой реальной компиляции программы), `gemEnv()` (PMREM-окружение
-камня), `gemU` (живые униформы `uFlare`/`uTime`), `gemCut` → `[GEM_LAT, GEM_LON, GEM_OFF]`.
+камня), `gemU` (живые униформы `uFlare`/`uTime`),
+`gemCut` — не функция, а массив значений `[GEM_LAT, GEM_LON, GEM_OFF]`.
 
 ## Геймплей
 
@@ -54,7 +56,7 @@ js1..js6 напрямую. `window.__GS = S` — живое состояние �
 (`checkAchievements`), `pause()/resume()/restart()`, `ui()` (`updateUI`), `frost(c)`
 (`setFrost`), `fxGold` (= `setGoldLook`), `fxCold` (= `setColdFx`),
 `strokeDbg()` → `[lastX, lastY, scratchAccum, scratchCount]` — по ней видно, что игрок
-вообще «почесал», `evStart(kind,r)`/`evEnd()`/`evUpd(dt)`/`eggsUpd(dt)` (запуск/конец/шаг
+вообще «почесал», `evStart(kind)`/`evEnd()`/`evUpd(dt)`/`eggsUpd(dt)` (запуск/конец/шаг
 события и шаг пасхалок), `evInfo` (EVENT_INFO), `evKind(r)` (`pickEvent`),
 `eggs.{tap(x,y), superItch, sleep, wake, over, word(s)}` (`registerTap`,
 `triggerSuperItch`, `triggerSleep`, `wakeUp`, `triggerOverheat`, `feedKeyBuffer`).
@@ -79,6 +81,5 @@ js1..js6 напрямую. `window.__GS = S` — живое состояние �
 
 ## Чего в хуках НЕТ (намеренно удалено)
 
-- `detectCircle` и пасхалка «десять кругов» УДАЛЕНЫ: вместо них
-  `registerTap`/`triggerSuperItch` (в хуках — `eggs.tap`/`eggs.superItch`).
-- `zenSet` и весь zen-режим УДАЛЕНЫ из игры и из хуков.
+`detectCircle` и zen-режима (`zenSet`) в игре нет; пасхалка «десять кругов» — тоже,
+вместо неё `eggs.tap`/`eggs.superItch`.
