@@ -116,6 +116,10 @@ node tools/check.js dist/debug.html clips_inject.js --budget=1500000 --timeout=2
   только `anch=x,y|x,y`; `anchors=…` печатается лишь на раннем выходе, когда якорь не
   найден (`gold_score_inject.js:169`). Локальный прогон и Actions обязаны видеть одно
   окно.
+- `gold_score_inject` глушит пасхалки, которых нет в его модели очков (`tapCool=1e9`,
+  `overheated=1`, `bonus=1`): все `pointerdown` прогонов укладываются в окно «Сверхзуда»
+  1,5 с, и на Actions пять тычков успевали набраться — +300 прилетало в свободный заход,
+  `eq=0` при полностью верной логике золота.
 - `--autoplay` — включает в Chrome `--autoplay-policy=no-user-gesture-required`
   (его же передаёт `audrun.ps1`), без него headless не поднимает звук;
   `--qs=?old=1` — query-строка к странице (режимы инжектов); `--chrome=path`,

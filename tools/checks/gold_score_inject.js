@@ -22,6 +22,12 @@
     var scr = document.getElementById('startScreen'); if (scr) scr.style.display = 'none';
     var btn = document.getElementById('startBtn'); if (btn) btn.click();   // реальный старт игры
     g.nextEventAt = 1e9;                                                  // случайные события не мешают
+    /* Пасхалки, которые харнесс НЕ моделирует, глушим сразу: очки от «Сверхзуда»
+       (+300) прилетали в свободный заход, когда все тычки pointerdown успевали в
+       окно 1.5 с — на машине побстрее якоря выходят ближе, серия из пяти набиралась,
+       и сравнение прироста с ожиданием ломалось (ok=0 при верной логике золота). */
+    if (g.tapHistory) g.tapHistory.length = 0;
+    g.tapCool = 1e9; g.overheated = 1; g.bonus = 1; g.bonusUntil = 0;
     d.ctl.autoRotate = false; d.ctl.enableDamping = false;
     d.cam.position.set(0, 0.12, 2.2);
     d.ctl.target.set(0, 0.06, 0);
