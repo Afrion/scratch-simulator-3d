@@ -269,6 +269,9 @@ function voicePlay(name, vol) {
   return null;
 }
 function voiceStop(name) {
+  /* снимаем и отложенную заявку: если буфер ещё декодировался, clipFlush
+     иначе сыграл бы дорожку уже после конца события или после рестарта */
+  AU.clipWant[name] = null;
   var h = AU.voice[name];
   if (!h) return;
   clipStop(h, 0.35);

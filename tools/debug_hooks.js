@@ -39,7 +39,20 @@
     bandFx: setBandanaLook, bandObj: function () { return bandana; },
     coneFx: setConeLook, coneObj: function () { return coneHat; },
     botFx: setBottleLook, botObj: function () { return bottles; },
-    botKids: function () { return bottles ? bottles.children.length : 0; },
+        botKids: function () { return bottles ? bottles.children.length : 0; },
+    botVis: function () {
+      /* сколько пар бутылок ДЕЙСТВИТЕЛЬНО рисуется: в r128 невидимый узел
+         вырезает из обхода всё поддерево, поэтому считаем и родителя, и меши
+         (traverse детей посещает независимо от visible) */
+      if (!bottles) return 0;
+      var n = 0;
+      for (var i = 0; i < bottles.children.length; i++) {
+        var one = bottles.children[i], mm = 0, vv = 0;
+        one.traverse(function (o) { if (o.isMesh) { mm++; if (o.visible) vv++; } });
+        if (bottles.visible && one.visible && mm > 0 && vv === mm) n++;
+      }
+      return n;
+    },
     kids: function (o) { return o && o.children ? o.children.length : 0; },
     shp: function () { var q = shapeCalc(); return [q.on ? 1 : 0, q.gx, q.gy, q.gz, q.piv, q.lobe]; },
     shapeC: { grow: GROW, shrink: SHRINK, sink: BOTTLE_SINK },

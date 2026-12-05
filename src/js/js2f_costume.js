@@ -77,7 +77,7 @@ function buildUshanka() {
   var star = new THREE.Shape();
   for (var k = 0; k < 10; k++) {
     var ang = -Math.PI / 2 + k * Math.PI / 5;
-    var rr = (k % 2) ? 0.050 : 0.130;
+    var rr = (k % 2) ? 0.044 : 0.115;
     var sx = Math.cos(ang) * rr, sy = Math.sin(ang) * rr;
     if (k === 0) star.moveTo(sx, sy); else star.lineTo(sx, sy);
   }
@@ -85,7 +85,10 @@ function buildUshanka() {
   var starMesh = new THREE.Mesh(new THREE.ShapeGeometry(star),
     new THREE.MeshStandardMaterial({ color: 0xc0202a, roughness: 0.48, metalness: 0.25,
                                      side: THREE.DoubleSide }));
-  starMesh.position.set(0, 0.205, 0.330);
+  /* центр на поверхности тульи (эллипсоид 0.40 x 0.416 x 0.38) и на 0.012
+      снаружи, чтобы лучи звезды не тонули в меху: при 0.330 боковые лучи
+      проваливались внутрь примерно на 0.02 */
+   starMesh.position.set(0, 0.200, 0.352);
   starMesh.rotation.x = -0.34;
   ushanka.add(starMesh);
   ushanka.position.set(0, USH_Y, 0);
@@ -413,8 +416,11 @@ function buildBottles() {
     cap.position.y = 0.520;
     one.add(cap);
     one.position.set(LOBE_C[b].x, LOBE_C[b].y, LOBE_C[b].z);
-    one.visible = false;
-    one.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+    /* видимость всей пары держит родитель bottles: невидимый Object3D в r128
+       вырезает из обхода всё поддерево, поэтому дочерние группы здесь ТРОГАТЬ
+       нельзя — иначе setBottleLook включает родителя, а бутылки так и не
+       появятся (проверка rus_bottles_visible ловит именно это) */
+    one.traverse(function (o) { if (o.isMesh) o.castShadow = !o.material.transparent; });
     bottles.add(one);
     bottlePair.push(one);
   }

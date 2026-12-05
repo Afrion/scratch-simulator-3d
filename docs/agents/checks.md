@@ -50,7 +50,7 @@ node tools/check.js dist/debug.html jewel_inject.js --budget=30000
 #   TITLE: JEW ok=13/13 op=… cut=16/24/0.009 facets=324 badn=0 glow=1 hair=0
 #     conf=34 rar=rar4 frames=… play=0.1… nan=0 bad=none
 node tools/check.js dist/debug.html events_inject.js --budget=120000
-#   TITLE: EV ok=180/180 bad=none T=… clips=-1/-1/-1 ctx=suspended errs=none
+#   TITLE: EV ok=181/181 bad=none T=… clips=-1/-1/-1 ctx=suspended errs=none
 #   (clips=-1 в headless — норма: decodeAudioData не успевает; эти проверки самим тестом
 #    помечены skip, а звук проверяется clips_inject.js ниже)
 node tools/check.js dist/debug.html interactive_inject.js --budget=120000
@@ -82,7 +82,7 @@ node tools/check.js dist/debug.html clips_inject.js --budget=1500000 --timeout=2
 
 | прогон | `--expect` |
 |---|---|
-| `tools/test.js` | `failed=0 known-bug=0 tests=78` |
+| `tools/test.js` | `failed=0 known-bug=0 tests=81` |
 | `rel_inject.js` (боевая) | `errs=none.*canvas=1` |
 | `err_inject.js` | `nan_base=0 nan_phys=0 nan_reset=0.*errs=none` |
 | `hair_check_inject.js` | `n=265.*nan=0` |
@@ -90,7 +90,7 @@ node tools/check.js dist/debug.html clips_inject.js --budget=1500000 --timeout=2
 | `gold_score_inject.js` | `ok=1 eq=1.*errs=none` |
 | `quake_inject.js` | `nan=0 errs=none` |
 | `jewel_inject.js` (`--budget=30000`) | `ok=13/13` |
-| `events_inject.js` (`--budget=120000`) | `ok=180/180 bad=none` |
+| `events_inject.js` (`--budget=120000`) | `ok=181/181 bad=none` |
 | `interactive_inject.js` (`--budget=120000`) | `ok=9[56]/96 bad=none` |
 | `meta_inject.js` (`--budget=60000`) | `ok=139/139 bad=none` |
 | `clips_inject.js` (`--budget=1500000 --timeout=200000`) | `ok=111111.*st=ok/ok/ok/ok/ok/ok.*dok=6/6.*ck=[0-9]` |
@@ -103,7 +103,7 @@ node tools/check.js dist/debug.html clips_inject.js --budget=1500000 --timeout=2
 - `--expect=регулярка` — код возврата 1, если такой строки нет в заголовке. Без неё
   прогон «зелёный» и тогда, когда проверка внутри инжекта провалилась: инжект пишет итог
   в `<title>` при любом раскладе. Поэтому у каждого прогона в `ci.yml` и `release.yml` свой
-  `--expect` (`errs=none`, `nan=0`, `ok=180/180 bad=none` у событий и `ok=139/139 bad=none`
+  `--expect` (`errs=none`, `nan=0`, `ok=181/181 bad=none` у событий и `ok=139/139 bad=none`
   у меты, `ok=111111.*dok=6/6.*ck=[0-9]` у дорожек), и локально стоит гонять так же.
 - Числа в `ok=N/M` писать **фиксированными**, не обратной ссылкой `ok=([0-9]+)/\1`: она
   принимает и `ok=0/0`, когда проверка до своих шагов не дошла.
@@ -149,7 +149,7 @@ URL, заголовки, тело и отрисовка, а не ответ Supa
 - `requestAnimationFrame` почти не крутится: за 12 с виртуального времени `S.playTime`
   вырастает на ~0.1 с. Всё, что висит на игровом цикле (сброс комбо, плавный набор холода,
   длительность события, `updateUI` раз в 100 мс, лерп камня), в проверках вызывается
-  напрямую или помечено `skip:` (потому у `interactive_inject.js` честный `ok=80/81`).
+  напрямую или помечено `skip:` (потому у `interactive_inject.js` честный `ok=95/96`).
   Для настоящих чисел — `node tools/serve.js 8731` и живой браузер (слушает только
   127.0.0.1, честно крутит rAF).
 - Скриншоты делаются с `--virtual-time-budget`, поэтому время в виртуальном кадре
