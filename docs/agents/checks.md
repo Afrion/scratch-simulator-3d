@@ -53,7 +53,7 @@ node tools/check.js dist/debug.html events_inject.js --budget=120000
 #   TITLE: EV ok=186/186 bad=none T=… clips=-1/-1/-1 ctx=suspended errs=none
 #   (clips=-1 в headless — норма: decodeAudioData не успевает; эти проверки самим тестом
 #    помечены skip, а звук проверяется clips_inject.js ниже)
-node tools/check.js dist/debug.html interactive_inject.js --budget=120000
+node tools/check.js dist/debug.html interactive_inject.js --budget=120000 --timeout=240000
 #   TITLE: IX ok=95/96 bad=none T=… || errs=none
 #   (96-я проверка — skip:combo_reset_after_idle: в headless rAF почти не крутится,
 #    это единственный «не ok», он ожидаем и не считается падением)
@@ -91,7 +91,7 @@ node tools/check.js dist/debug.html clips_inject.js --budget=1500000 --timeout=2
 | `quake_inject.js` | `nan=0 errs=none` |
 | `jewel_inject.js` (`--budget=30000`) | `ok=13/13` |
 | `events_inject.js` (`--budget=120000`) | `ok=186/186 bad=none` |
-| `interactive_inject.js` (`--budget=120000`) | `ok=9[56]/96 bad=none` |
+| `interactive_inject.js` (`--budget=120000 --timeout=240000`) | `ok=9[56]/96 bad=none` |
 | `meta_inject.js` (`--budget=60000`) | `ok=139/139 bad=none` |
 | `clips_inject.js` (`--budget=1500000 --timeout=200000`) | `ok=111111.*st=ok/ok/ok/ok/ok/ok.*dok=6/6.*ck=[0-9]` |
 
@@ -100,6 +100,11 @@ node tools/check.js dist/debug.html clips_inject.js --budget=1500000 --timeout=2
 - `--budget=…` (в `chkrun.ps1` это 3-й параметр, в `audrun.ps1` — 2-й) =
   `--virtual-time-budget` в мс: тесту интерактива и событий нужно ~120000, иначе они
   не доходят до последних шагов.
+- `--timeout=…` — сколько РАННЕР реально ждёт страницу (по умолчанию `budget + 60000`).
+  Виртуальное время и реальное не совпадают: на софтовом GL Actions интерактив выжигает
+  120000 виртуальных мс за ~200 секунд реальных, и дефолтного ожидания не хватает —
+  заголовок читается до того, как инжект досчитает проверки. В `ci.yml` у интерактива
+  стоит `--timeout=240000`.
 - `--expect=регулярка` — код возврата 1, если такой строки нет в заголовке. Без неё
   прогон «зелёный» и тогда, когда проверка внутри инжекта провалилась: инжект пишет итог
   в `<title>` при любом раскладе. Поэтому у каждого прогона в `ci.yml` и `release.yml` свой

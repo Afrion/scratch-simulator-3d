@@ -109,7 +109,12 @@ jobs:
         run: node tools/check.js dist/debug.html events_inject.js --budget=120000 --expect="ok=186/186 bad=none"
 
       - name: Checks — весь интерактив
-        run: node tools/check.js dist/debug.html interactive_inject.js --budget=120000 --expect="ok=9[56]/96 bad=none"
+        # budget — виртуальное время, timeout — сколько раннер реально ждёт
+        # страницу. На софтовом GL интерактив съедает 120000 виртуальных мс
+        # примерно за 200 секунд, и без явного timeout шагр сохнет на
+        # умолчанию (budget + 60000): заголовок читается раньше, чем инжект
+        # досчитает свои проверки (прогон 91a52da упал именно так).
+        run: node tools/check.js dist/debug.html interactive_inject.js --budget=120000 --timeout=240000 --expect="ok=9[56]/96 bad=none"
 
       # ok=186/186 фиксировано, а не обратным списком ok=([0-9]+)/\1: шаблон с \1
       # принимает и пустой прогон ok=0/0, то есть CI был бы зелёным, если бы
