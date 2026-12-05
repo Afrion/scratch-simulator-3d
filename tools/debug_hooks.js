@@ -40,12 +40,72 @@
     coneFx: setConeLook, coneObj: function () { return coneHat; },
     vodFx: setVodkaLook, vodObj: function () { return labelPair; },
     vodKids: function () { return labelPair ? labelPair.children.length : 0; },
-    vodF: function (i) { var f = VOD_F[i]; return [f.x, f.y, f.z, f.gx, f.gz]; },
+    vodF: function (i) { var f = VOD_F[i]; return [f.x, f.y, f.z, f.gx, f.gy, f.gz]; },
     vodK: function () {
-      /* константы пояса: проверка посадки этикетки обязана считать теми же
-         числами, что и геометрия, а не дублировать их (углы — в градусах) */
-      return [LAB_K, LAB_H, LAB_UP, labStart(0) * 57.29578,
-              labStart(1) * 57.29578, LAB_ARC * 57.29578];
+      /* константы наклейки: проверка посадки обязана считать теми же числами,
+         что и геометрия, а не дублировать их (углы — в градусах) */
+      return [ST_K, ST_AZ[0] * 57.29578, ST_AZ[1] * 57.29578,
+              ST_EL * 57.29578, ST_W * 57.29578, ST_H * 57.29578];
+    },
+    vodFit: function (i) {
+      /* прилегание наклейки — [сколько вершин внутри кожи, максимальный
+         зазор бумаги над кожей]. По направлению каждой вершины наклейки
+         ищем самый большой радиус кожи: вершина внутри кожи — лист режет
+         долю; большой зазор — этикетка висит над яичком. [-1, 0] — замера нет */
+      var m = labelMeshes[i];
+      if (!m || !m.geometry || !wobBase || !wobWL) return [-1, 0];
+      var c = LOBE_C[i], W = i ? wobWR : wobWL, P = wobBase;
+      var pos = m.geometry.attributes.position, bad = 0, gap = 0;
+      for (var k = 0; k < pos.count; k++) {
+        var px = pos.getX(k), py = pos.getY(k), pz = pos.getZ(k);
+        var lp = Math.sqrt(px * px + py * py + pz * pz);
+        if (lp < 1e-4) continue;
+        var ax = px / lp, ay = py / lp, az2 = pz / lp, mx = 0;
+        for (var j = 0, nn = W.length; j < nn; j++) {
+          if (W[j] <= 0.45) continue;
+          var dx = P[j * 3] - c.x, dy = P[j * 3 + 1] - c.y, dz = P[j * 3 + 2] - c.z;
+          var L = Math.sqrt(dx * dx + dy * dy + dz * dz);
+          if (L < 1e-4) continue;
+          var dot = (dx * ax + dy * ay + dz * az2) / L;
+          if (dot > 0.999 && L > mx) mx = L;
+        }
+        if (mx <= 0) continue;
+        if (lp < mx * 1.002) bad++;
+        if (lp - mx > gap) gap = lp - mx;
+      }
+      return [bad, gap];
+    },
+    furTone: function () {
+      /* средний тон меха: «шапка тёмная» меряется по текстуре, а не по
+         material.color — тон несёт map, а color у меха белый (множитель) */
+      if (!FUR_TEX || !FUR_TEX.image) return -1;
+      var im = FUR_TEX.image, g2 = im.getContext ? im.getContext('2d') : null;
+      if (!g2) return -1;
+      var px = g2.getImageData(0, 0, im.width, im.height).data, s = 0, n = 0;
+      for (var k = 0; k < px.length; k += 4) { s += (px[k] + px[k + 1] + px[k + 2]) / 3; n++; }
+      return s / n;
+    },
+    localBox: function (o) {
+      /* габарит узла в ЛОКАЛЬНЫХ координатах group: сравнивать с кожей
+         (wobBase — тоже локальные) можно только в них; world у group со
+         сдвигом и ростом формы */
+      if (!o) return null;
+      group.updateMatrixWorld(true); o.updateMatrixWorld(true);
+      var inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
+      var v = new THREE.Vector3(), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+      o.traverse(function (m) {
+        if (!m.isMesh || !m.geometry || !m.geometry.attributes.position) return;
+        var mm = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
+        var p = m.geometry.attributes.position;
+        for (var k = 0; k < p.count; k++) {
+          v.set(p.getX(k), p.getY(k), p.getZ(k)).applyMatrix4(mm);
+          if (v.x < lo[0]) lo[0] = v.x; if (v.y < lo[1]) lo[1] = v.y;
+          if (v.z < lo[2]) lo[2] = v.z;
+          if (v.x > hi[0]) hi[0] = v.x; if (v.y > hi[1]) hi[1] = v.y;
+          if (v.z > hi[2]) hi[2] = v.z;
+        }
+      });
+      return [lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]];
     },
     vodVis: function () {
       /* сколько этикеток ДЕЙСТВИТЕЛЬНО рисуется: в r128 невидимый узел

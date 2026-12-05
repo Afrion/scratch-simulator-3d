@@ -16,7 +16,9 @@
         камнем прячутся, блик вспыхивает по униформе uFlare;
      - Игорь красит мешок в джинсу (map/bump меняются), мексиканец надевает
        сомбреро (объект появляется) и включает встроенную музыку;
-      - «Русский»: ушанка, ДВА бумажных пояса «ВОДКА» вокруг долей и балалайка
+      - «Русский»: ушанка (низкая и широкая, как на ushanka_front.jpg, тёмный
+        мех), по ОДНОЙ бумажной наклейке «ВОДКА» на доле и балалайка, прижатая
+        к мешку на уровне его середины
         (кожа при этом остаётся базовой формы, стекла нет, щетина спрятана);
         «нИгорь»:
         бандана, кожа темнеет, мешок растёт, а низ НЕ пересекает пол;
@@ -291,14 +293,36 @@
       d.ushFx(g.ushanka, 0); d.vodFx(g.vodka); d.balFx(g.vodka, 0); d.apply();
       var uo = d.ushObj();
       ok(uo && uo.visible, 'rus_ushanka', uo ? (uo.visible ? 1 : 0) : 'null');
-      ok(d.kids(uo) >= 6, 'ushanka_parts', d.kids(uo));  // тулья, кант, клапан, 2 уха, затылок
-      /* звезды на ушанке нет (её нет и в ushanka.glb): красный мешок — 0 */
+      ok(d.kids(uo) >= 3, 'ushanka_parts', d.kids(uo));  // мех, тулья, пуговка
+      /* звезды на ушанке нет (её нет и на фото): красный мешок — 0 */
       var redm = 0;
       if (uo) uo.traverse(function (o) {
         if (o.isMesh && o.material.color && o.material.color.r > 0.5 &&
             o.material.color.g < 0.3 && o.material.color.b < 0.3) redm++;
       });
       ok(redm === 0, 'rus_no_star', redm);
+      /* МЕХ ТЁМНЫЙ, ПОЧТИ ЧЁРНЫЙ: тон меряем по текстуре, а не по color (у
+         меха color белый — это только множитель). По ushanka_front.jpg ворс
+         rgb 0..48, то есть средний тон около 25 из 255. */
+      var tone = d.furTone();
+      ok(tone >= 0 && tone < 46, 'ushanka_dark', tone.toFixed(1));
+      var clo = -1;
+      if (uo) uo.traverse(function (o) {
+        if (o.isMesh && !o.material.map && o.material.color) {
+          var lt = (o.material.color.r + o.material.color.g + o.material.color.b) / 3;
+          if (clo < 0 || lt > clo) clo = lt;
+        }
+      });
+      ok(clo > 0 && clo < 0.16, 'ushanka_dark_cloth', clo.toFixed(3));
+      /* ФОРМА ПО ФОТО: силуэт шапки 632 × 394 px — в 1.6 раза шире, чем
+         высокая (старая была 1.07 широкая при 1.35 высокой), и глубже, чем
+         широкая (739 против 632 px). Низ шапки там же, где шейка мешка. */
+      var ub = d.localBox(uo), uw = ub[1] - ub[0], uh = ub[3] - ub[2], ud = ub[5] - ub[4];
+      ok(uw / uh > 1.30 && uw / uh < 1.90, 'ushanka_proportion',
+         (uw / uh).toFixed(2) + ' w' + uw.toFixed(2) + ' h' + uh.toFixed(2));
+      ok(ud / uw > 1.05 && ud / uw < 1.30, 'ushanka_depth', (ud / uw).toFixed(2));
+      ok(ub[2] > 0.36 && ub[2] < 0.50 && ub[3] < 1.05, 'ushanka_seat',
+         ub[2].toFixed(2) + '/' + ub[3].toFixed(2));
       /* ЯИЧКИ ОСТАЮТСЯ ЯИЧКАМИ: форма при «Русском» ровно базовая — ни
          просадки, ни морфа. Стеклянных мешков тоже больше нет: стекло
          «Русского» было единственным clearcoat-материалом в group, кроме
@@ -316,69 +340,82 @@
       /* видимость родителя ничего не доказывает: в r128 невидимая дочерняя
          mesh выпадает из рендера, поэтому считаем реально рисуемые меши */
       ok(d.vodVis() === 2, 'rus_labels_visible', d.vodVis());
-      /* бумага: у обоих поясов есть карта (печатный рисунок) и они двусторонние
-         — у пояса нет thickness, без DoubleSide половина лента исчезает */
+      /* бумага: у наклеек есть карта (печатный рисунок) и они двусторонние —
+         без DoubleSide край листа, загнутый за экватор, исчезает */
       var pap = 0;
       if (lo) lo.children.forEach(function (o) {
         if (o.isMesh && o.material.map && o.material.map.image &&
             o.material.map.image.width >= 512 && o.material.side === THREE.DoubleSide) pap++;
       });
       ok(pap === 2, 'rus_label_paper', pap);
-      /* пояс сидит на СВОЕЙ доле: X разные по знаку и одинаковы по модулю */
+      /* ОДНА НАКЛЕЙКА НА ДОЛЮ, а не пояс вокруг: угловое окно узкое, и окна
+         двух долей НЕ перекрываются (иначе листы полезут друг на друга там,
+         где доли смыкаются) */
+      var K = d.vodK();
+      ok(K[2] - K[1] > 2 * K[4] + 1, 'rus_labels_one_patch',
+         K[1].toFixed(0) + '/' + K[2].toFixed(0) + '/' + K[4].toFixed(0));
       var lp0 = lo.children[0].position, lp1 = lo.children[1].position;
       ok(lp0.x < -0.2 && lp1.x > 0.2 && Math.abs(Math.abs(lp0.x) - Math.abs(lp1.x)) < 0.15,
          'rus_label_place', lp0.x.toFixed(2) + '/' + lp1.x.toFixed(2));
-      /* пояс — пояс, а не скорлупа: его масштаб равен полуосям доли
-         (0.360 × 0.560), т.е. геометрия обнимает эллипс, а не сферу */
-      var ls0 = lo.children[0].scale;
-      ok(Math.abs(ls0.x - 0.360) < 0.02 && Math.abs(ls0.z - 0.560) < 0.02,
-         'rus_label_radii', ls0.x.toFixed(3) + '/' + ls0.z.toFixed(3));
-      /* Посадка пояса по живой коже: считаем только вершины своей доли,
-         попавшие в полосу высоты пояса И в его дугу (разворот — к другой доле,
-         там бумаги нет). Радиус бумаги берём НЕ из констант, а из самой
-         геометрии пояса: ряды цилиндра и есть профиль. `cut` — кожа, которая
-         выпирает НАРРУЖУ бумаги (она прорезала бы этикетку); `cover` — доля
-         кожи под бумагой: она обязана быть заметной, иначе этикетка висит
-         в воздухе и не охватывает яичко. */
-      var K = d.vodK(), P = d.mesh.geometry.attributes.position.array;
-      function labStat(i) {
-        var m = lo.children[i], f = d.vodF(i), WL = i ? d.wr : d.wl;
-        var rx = m.scale.x, rz = m.scale.z, hy = K[1] * 0.5, cy = f[1] + K[2];
-        var g = m.geometry.attributes.position.array, ys = [], rs = [], q;
-        for (q = 1; q + 1 < g.length; q += 3) {
-          ys.push(g[q]); rs.push(Math.sqrt(g[q - 1] * g[q - 1] + g[q + 1] * g[q + 1]));
+      /* обе наклейки повёрнуты к зрителю: даже ближний край листа впереди
+         центров долей (иначе «ВОДКА» уехала бы набок/за яичко) */
+      var nb = d.localBox(lo);
+      ok(nb && nb[4] > 0.15, 'rus_label_front', nb[4].toFixed(2) + '/' + nb[5].toFixed(2));
+      /* размер листа по лицу доли: 0.26 × 0.16 при доле 0.72 × 1.06 — этикетка,
+         а не скорлупа и не наклейка-значок */
+      function mbox(o) {
+        /* габарит меша в координатах его родителя (у балалайки — свои) */
+        o.updateMatrix();
+        var p = o.geometry.attributes.position, m4 = o.matrix, v3 = new THREE.Vector3();
+        var l2 = [1e9, 1e9, 1e9], h2 = [-1e9, -1e9, -1e9];
+        for (var q = 0; q < p.count; q++) {
+          v3.set(p.getX(q), p.getY(q), p.getZ(q)).applyMatrix4(m4);
+          if (v3.x < l2[0]) l2[0] = v3.x; if (v3.y < l2[1]) l2[1] = v3.y;
+          if (v3.z < l2[2]) l2[2] = v3.z;
+          if (v3.x > h2[0]) h2[0] = v3.x; if (v3.y > h2[1]) h2[1] = v3.y;
+          if (v3.z > h2[2]) h2[2] = v3.z;
         }
-        function paperR(yu) {
-          var y = Math.max(-0.5, Math.min(0.5, yu)), w, bd = 1e9, bi = 0;
-          for (w = 0; w < ys.length; w++) { var e2 = Math.abs(ys[w] - y); if (e2 < bd) { bd = e2; bi = w; } }
-          return rs[bi];
-        }
-        var th0 = K[3 + i], arc = K[5], n = 0, under = 0, cut = 0;
-        for (var k = 0, c = WL.length; k < c; k++) {
-          if (WL[k] <= 0.35) continue;
-          var dy = P[k * 3 + 1] - cy;
-          if (dy < -hy || dy > hy) continue;
-          var dx = P[k * 3] - f[0], dz = P[k * 3 + 2] - f[2];
-          var u = (Math.atan2(dx, dz) * 57.29578 - th0) % 360;
-          if (u < 0) u += 360;
-          if (u > arc) continue;
-          var rr = Math.sqrt((dx * dx) / (rx * rx) + (dz * dz) / (rz * rz));
-          n++;
-          if (rr > paperR(dy / K[1])) cut++; else under++;
-        }
-        return [n ? under / n : 0, cut, n];
+        return [l2[0], h2[0], l2[1], h2[1], l2[2], h2[2]];
       }
-      var ls1 = labStat(0), ls2 = labStat(1);
-      ok(ls1[0] > 0.9 && ls2[0] > 0.9, 'rus_label_cover',
-         ls1[0].toFixed(2) + '/' + ls2[0].toFixed(2));
-      ok(ls1[1] === 0 && ls2[1] === 0, 'rus_no_paper_cut', ls1[1] + '/' + ls2[1]);
-      /* балалайка: инструмент целиком рисуется и висит ПЕРЕД мешком и над
-         полом — иначе он режет кожу или проваливается сквозь пол */
+      var s0 = new THREE.Box3().setFromObject(lo.children[0]);
+      var sw = s0.max.x - s0.min.x, sh = s0.max.y - s0.min.y;
+      ok(sw > 0.18 && sw < 0.40 && sh > 0.10 && sh < 0.28, 'rus_label_size',
+         sw.toFixed(2) + '/' + sh.toFixed(2));
+      /* прилегание по ЖИВОЙ коже: ни одна вершина бумаги не внутри доли
+         (иначе этикетка режет яичко) и нигде она не отстоит больше 0.06
+         (иначе висит в воздухе) */
+      var ft1 = d.vodFit(0), ft2 = d.vodFit(1);
+      ok(ft1[0] === 0 && ft2[0] === 0, 'rus_label_fit', ft1[0] + '/' + ft2[0]);
+      ok(ft1[1] < 0.06 && ft2[1] < 0.06, 'rus_label_gap',
+         ft1[1].toFixed(3) + '/' + ft2[1].toFixed(3));
+      /* Балалайка ПРИЖАТА К МЕШКУ на уровне его середины. Замер кожи: середина
+         мошонки y = -0.32, там фронт поверхности доходит до z = 0.568 (ниже
+         он уходит назад: y -0.48 → 0.551, y -0.88 → 0.389). Задняя грань деки
+         входит в этот фронт (значит вплотную), но не тонет глубже 0.07. */
       var bal = d.balObj();
       ok(bal && bal.visible && d.balKids() >= 12, 'rus_balalaika', d.balKids());
-      var bb3 = new THREE.Box3().setFromObject(bal);
-      ok(bb3.min.z > 0.55 && bb3.min.y > d.floor, 'rus_balalaika_place',
-         bb3.min.z.toFixed(2) + '/' + bb3.min.y.toFixed(2));
+      var bb3 = d.localBox(bal);
+      ok(bb3[4] > 0.495 && bb3[4] < 0.568, 'rus_balalaika_touch', bb3[4].toFixed(3));
+      var db = d.localBox(bal.getObjectByName('deck'));
+      ok(db && Math.abs(db[3] + 0.32) < 0.10 && db[2] > -1.30, 'rus_balalaika_mid',
+         db[3].toFixed(2) + '/' + db[2].toFixed(2));
+      /* ГРИФ ВПЛОТНУ К ДЕКЕ: его основание стоит на теле деки, а не над её
+         остриём. Проверяем по геометрии самой балалайки: полуширина деки на
+         высоте основания грифа обязана перекрывать полуширину грифа, гриф
+         обязан попадать в деку по толщине, и входит он в неё не меньше 0.10. */
+      var deck = bal.getObjectByName('deck'), nk = bal.getObjectByName('neck');
+      ok(!!deck && !!nk, 'rus_bal_parts_named', (deck ? 1 : 0) + '/' + (nk ? 1 : 0));
+      var dbx = mbox(deck), nbx = mbox(nk), yN = nbx[2];
+      var wN = 0, dq = dbx, dp = deck.geometry.attributes.position, dmm = deck.matrix;
+      var vN = new THREE.Vector3();
+      for (var qi = 0; qi < dp.count; qi++) {
+        vN.set(dp.getX(qi), dp.getY(qi), dp.getZ(qi)).applyMatrix4(dmm);
+        if (Math.abs(vN.y - yN) <= 0.08 && Math.abs(vN.x) > wN) wN = Math.abs(vN.x);
+      }
+      ok(wN >= nbx[1] - 0.005, 'rus_neck_on_deck', wN.toFixed(3) + '/' + nbx[1].toFixed(3));
+      ok(nbx[4] < dbx[5] && nbx[5] > dbx[4], 'rus_neck_z',
+         nbx[4].toFixed(3) + '/' + dbx[5].toFixed(3));
+      ok(yN <= dbx[3] - 0.10, 'rus_neck_joint', yN.toFixed(2) + '/' + dbx[3].toFixed(2));
       /* щетина под бумагой не имеет права торчать — как под джинсой и камнем */
       d.updateHair(0);
       ok(d.hairVis() === 0, 'rus_hair_hidden', d.hairVis());
