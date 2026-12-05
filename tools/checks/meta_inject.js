@@ -100,33 +100,29 @@
       ['Сверхзуд', 'Esc'].forEach(function (w) {
         ok(h.indexOf(w) >= 0, 'help_has_' + w.replace(/[^a-z0-9]/gi, ''));
       });
-      /* карточка «СОБЫТИЯ» ОБЯЗАНА быть и совпадать с EVENT_INFO: названия,
-         множители и сумма шансов. (Раньше по просьбе игрока про события в помощи
-         не было ни строчки; теперь игрок попросил нормальную справку.) */
+      /* карточка «СОБЫТИЯ» ОБЯЗАНА быть и называть все девять событий. Чисел и
+         пояснений в ней по просьбе игрока НЕТ — только названия, поэтому здесь
+         проверяют и обратное: ни шансов, ни множителей, ни <small>-подписей в
+         карточке быть не должно. */
       ['СОБЫТИЯ', 'Золотое яичко', 'Ледяной ветер', 'Землетрясение', 'Мексиканец',
        'Русский', 'нИгорь', 'Китаец', 'Игорь', 'Ювелир'].forEach(function (w) {
         ok(h.indexOf(w) >= 0, 'help_event_' + w.replace(/[^a-z0-9а-яё]/gi, '').slice(0, 10));
       });
-      ['x15', 'x50', 'x200', 'x500', 'x10', '24 %', '15 %', '10 %', '5 %', '1 %'].forEach(function (w) {
-        ok(h.indexOf(w) >= 0, 'help_num_' + w.replace(/[^a-z0-9]/gi, ''));
-      });
-      /* сумма шансов в карточке = 100 % и их ровно девять: иначе текст помощи
-         разъехался с pickEvent */
-      var hc = document.querySelectorAll('#helpScreen .hCard'), evTxt = '';
+      var hc = document.querySelectorAll('#helpScreen .hCard'), evNode = null, evTxt = '';
       for (var qi = 0; qi < hc.length; qi++) {
-        if (/СОБЫТИЯ/.test(hc[qi].textContent)) evTxt = hc[qi].textContent;
+        if (/СОБЫТИЯ/.test(hc[qi].textContent)) {
+          evNode = hc[qi];
+          evTxt = hc[qi].textContent.replace(/\s+/g, ' ');
+        }
       }
-      var pcn = (evTxt.match(/(\d+)\s*%/g) || []), csum = 0;
-      for (var pi = 0; pi < pcn.length; pi++) csum += parseInt(pcn[pi], 10);
-      ok(pcn.length === 9 && csum === 100, 'help_event_chance_sum',
-         pcn.length + '/' + csum);
-      /* каждый положительный множитель из EVENT_INFO назван в помощи */
-      var mBad = [];
-      ['gold', 'quake', 'mex', 'rus', 'neg', 'chn', 'igor', 'jew'].forEach(function (k) {
-        var mm = d.evInfo[k].mult;
-        if (mm > 0 && h.indexOf('x' + mm) < 0) mBad.push(k + ':x' + mm);
-      });
-      ok(mBad.length === 0, 'help_mult_matches_info', mBad.join(','));
+      var evLi = evNode ? evNode.querySelectorAll('li').length : 0;
+      ok(evLi === 9, 'help_event_items', evLi);
+      /* «только название»: в карточке нет ни процентов, ни «x50», ни «15 с», ни
+         пояснений <small> — вернутся числа, и справка снова станет шпаргалкой */
+      var odds = evNode ? (evTxt.match(/\d+\s*%|x\d+|\d+\s*с\b/g) || []).join(',') : '?';
+      var smalls = evNode ? evNode.querySelectorAll('small').length : -1;
+      ok(evLi === 9 && odds === '' && smalls === 0, 'help_only_names',
+         odds + '/' + smalls);
       var cards = document.querySelectorAll('#helpScreen .hCard').length;
       ok(cards >= 6, 'help_cards', cards);
       ok(h.length > 700 && h.length < 6000, 'help_length', h.length);

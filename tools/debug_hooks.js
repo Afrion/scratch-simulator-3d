@@ -38,51 +38,30 @@
     ushFx: setUshankaLook, ushObj: function () { return ushanka; },
     bandFx: setBandanaLook, bandObj: function () { return bandana; },
     coneFx: setConeLook, coneObj: function () { return coneHat; },
-    botFx: setBottleLook, botObj: function () { return bottles; },
-        botKids: function () { return bottles ? bottles.children.length : 0; },
-    botF: function (i) { var f = BOT_F[i]; return [f.x, f.y, f.z, f.s]; },
-    botSpan: function () { botSpans(); return [BOT_DN[0], BOT_UP[0], BOT_DN[1], BOT_UP[1]]; },
-    botSp: function (i) {
-      /* морф доли в бутылку: для вершин своей доли считаем радиус от оси
-         бутылки относительно радиуса профиля на своей высоте.
-         [доля кожи на профиле, сколько вершин режет стекло, мин/макс высота
-         кожи, лежащей на бутылке, число не-единичных нормалей, всего вершин] */
-      var P = sacGeo.attributes.position.array, NR = sacGeo.attributes.normal.array;
-      var W = i ? wobWR : wobWL, f = BOT_F[i], L = bottleLUT(), s = f.s;
-      var yA = BOTTLE_PROF[0][1], spanY = BOTTLE_PROF[BOTTLE_PROF.length - 1][1] - yA;
-      var on = 0, cut = 0, bad = 0, n = 0, yb0 = 1e9, yb1 = -1e9;
-      for (var k = 0, c = W.length; k < c; k++) {
-        if (W[k] <= 0.35) continue;
-        var lx = (P[k * 3] - f.x) / s, ly = (P[k * 3 + 1] - f.y) / s, lz = (P[k * 3 + 2] - f.z) / s;
-        if (ly < yA || ly > yA + spanY) continue;
-        var t = (ly - yA) / spanY * (L.n - 1), k0 = t | 0, k1 = k0 + 1 < L.n ? k0 + 1 : k0;
-        var rs = L.r[k0] + (L.r[k1] - L.r[k0]) * (t - k0);      /* поверхность кожи */
-        var rg = rs / BOT_SKIN;                                  /* само стекло */
-        var rc = Math.sqrt(lx * lx + lz * lz);
-        n++;
-        if (rc <= rs * 1.02) {
-          on++;
-          if (ly < yb0) yb0 = ly; if (ly > yb1) yb1 = ly;
-        }
-        if (rc > rg * 0.99 && rc < rg * 1.15) cut++;
-        var a3 = k * 3, l2 = NR[a3] * NR[a3] + NR[a3 + 1] * NR[a3 + 1] + NR[a3 + 2] * NR[a3 + 2];
-        if (!(l2 > 0.64 && l2 < 1.44)) bad++;
-      }
-      return [n ? on / n : 0, cut, yb0, yb1, bad, n];
+    vodFx: setVodkaLook, vodObj: function () { return labelPair; },
+    vodKids: function () { return labelPair ? labelPair.children.length : 0; },
+    vodF: function (i) { var f = VOD_F[i]; return [f.x, f.y, f.z, f.gx, f.gz]; },
+    vodK: function () {
+      /* константы пояса: проверка посадки этикетки обязана считать теми же
+         числами, что и геометрия, а не дублировать их (углы — в градусах) */
+      return [LAB_K, LAB_H, LAB_UP, labStart(0) * 57.29578,
+              labStart(1) * 57.29578, LAB_ARC * 57.29578];
     },
-    botVis: function () {
-      /* сколько пар бутылок ДЕЙСТВИТЕЛЬНО рисуется: в r128 невидимый узел
+    vodVis: function () {
+      /* сколько этикеток ДЕЙСТВИТЕЛЬНО рисуется: в r128 невидимый узел
          вырезает из обхода всё поддерево, поэтому считаем и родителя, и меши
          (traverse детей посещает независимо от visible) */
-      if (!bottles) return 0;
+      if (!labelPair) return 0;
       var n = 0;
-      for (var i = 0; i < bottles.children.length; i++) {
-        var one = bottles.children[i], mm = 0, vv = 0;
-        one.traverse(function (o) { if (o.isMesh) { mm++; if (o.visible) vv++; } });
-        if (bottles.visible && one.visible && mm > 0 && vv === mm) n++;
+      for (var i = 0; i < labelPair.children.length; i++) {
+        var one = labelPair.children[i];
+        if (labelPair.visible && one.visible && one.isMesh) n++;
       }
       return n;
     },
+    balFx: setBalalaikaLook, balObj: function () { return balalaika; },
+    balKids: function () { return balalaika ? balalaika.children.length : 0; },
+    balVis: function () { return (balalaika && balalaika.visible) ? 1 : 0; },
     kids: function (o) { return o && o.children ? o.children.length : 0; },
     shp: function () { var q = shapeCalc(); return [q.on ? 1 : 0, q.gx, q.gy, q.gz, q.piv, q.lobe]; },
     shapeC: { grow: GROW, shrink: SHRINK, sink: BOTTLE_SINK },

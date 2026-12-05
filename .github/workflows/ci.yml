@@ -29,7 +29,7 @@ jobs:
 
       # Логика проверяется без браузера и без сборки: 81 проверка за ~0.2 с вместо
       # ~200 с headless-прогонов, поэтому шаг стоит ПЕРЕД Chrome — сломанное правило
-      # видно сразу. Числа фиксированные (как ok=186/186 в прогонах ниже): шаблон вида
+      # видно сразу. Числа фиксированные (как ok=188/188 в прогонах ниже): шаблон вида
       # tests=([0-9]+)/\1 принял бы и tests=0/0, то есть CI был бы зелёным, если бы
       # файл тестов вообще не загрузился. Добавили или убрали проверку — синхронно
       # правьте это число, сводку в tools/test.js и строку «8 файлов, 81 проверка»
@@ -106,7 +106,7 @@ jobs:
         run: node tools/check.js dist/debug.html jewel_inject.js --budget=30000 --expect="ok=13/13"
 
       - name: Checks — события, шансы, достижения
-        run: node tools/check.js dist/debug.html events_inject.js --budget=120000 --expect="ok=186/186 bad=none"
+        run: node tools/check.js dist/debug.html events_inject.js --budget=120000 --expect="ok=188/188 bad=none"
 
       - name: Checks — весь интерактив
         # budget — виртуальное время, timeout — сколько раннер реально ждёт
@@ -116,11 +116,11 @@ jobs:
         # досчитает свои проверки (прогон 91a52da упал именно так).
         run: node tools/check.js dist/debug.html interactive_inject.js --budget=120000 --timeout=240000 --expect="ok=9[56]/96 bad=none"
 
-      # ok=186/186 фиксировано, а не обратным списком ok=([0-9]+)/\1: шаблон с \1
+      # ok=188/188 фиксировано, а не обратным списком ok=([0-9]+)/\1: шаблон с \1
       # принимает и пустой прогон ok=0/0, то есть CI был бы зелёным, если бы
       # проверка внутри инжекта вообще не дошла до своих проверок.
       - name: Checks — имя, ПОМОЩЬ, таблица лидеров
-        run: node tools/check.js dist/debug.html meta_inject.js --budget=60000 --expect="ok=139/139 bad=none"
+        run: node tools/check.js dist/debug.html meta_inject.js --budget=60000 --expect="ok=129/129 bad=none"
 
       # Звук теперь НЕ внутри html: файлы лежат в media/ и грузятся по
       # относительному пути. Прогон подаёт dist/ по http, поэтому fetch работает

@@ -51,13 +51,14 @@
       g.eventName = 'mex'; g.eventMult = 50; g.eventEnd = g.playTime + 60;
       g.sombrero = 1; g.salsa = 1; d.sombr(1, 0.3);
     } else if (mode === 'rus') {
-      /* «Русский»: доли просели ВНУТРЬ бутылок (BOTTLE_SINK), сверху ушанка.
-         Волосы под стеклом прячет игровой цикл; в headless он почти не
-         крутится — прогоняем один шаг волос явно (тот же вызов). */
+      /* «Русский»: на долях бумажные пояса «ВОДКА», ниже мошонки балалайка,
+         сверху ушанка. Щетину под бумагой прячет игровой цикл; в headless он
+         почти не крутится — прогоняем один шаг волос явно (тот же вызов). */
       g.eventName = 'rus'; g.eventMult = 50; g.eventEnd = g.playTime + 60;
       g.vodka = 1; g.ushanka = 1;
       if (d.ushFx) d.ushFx(1, 0.3);
-      if (d.botFx) d.botFx(1, 0.3);
+      if (d.vodFx) d.vodFx(1);
+      if (d.balFx) d.balFx(1, 0.3);
       if (d.updateHair) d.updateHair(0);
     } else if (mode === 'neg') {
       /* «нИгорь»: кожа тёмно-коричневая, мешок сильно вырос (рост вокруг
@@ -112,7 +113,8 @@
       /* костюм новых событий едет ЗА кожей: после промотки физики его надо
          переставить (в игре это делает цикл animate каждый кадр) */
       if (d.ushFx) d.ushFx(g.ushanka || 0, 0.3);
-      if (d.botFx) d.botFx(g.vodka || 0, 0.3);
+      if (d.vodFx) d.vodFx(g.vodka || 0);
+      if (d.balFx) d.balFx(g.vodka || 0, 0.3);
       if (d.bandFx) d.bandFx(g.bandana || 0, 0.3);
       if (d.coneFx) d.coneFx(g.coneHat || 0, 0.3);
       if (d.skin) d.skin();
@@ -178,7 +180,8 @@
         ' hairVis=' + (d.hairVis ? d.hairVis() : -1) +
         ' rus=' + (g.vodka || 0).toFixed(2) + '/' + (g.ushanka || 0).toFixed(2) +
         ' ushVis=' + (d.ushObj && d.ushObj() ? (d.ushObj().visible ? 1 : 0) : -1) +
-        ' botVis=' + (d.botObj && d.botObj() ? (d.botObj().visible ? 1 : 0) : -1) +
+        ' vodVis=' + (d.vodObj && d.vodObj() ? (d.vodObj().visible ? 1 : 0) : -1) +
+        ' balVis=' + (d.balVis ? d.balVis() : -1) +
         ' neg=' + (g.negSkin || 0).toFixed(2) + '/' + (g.negGrow || 0).toFixed(2) +
         ' bandVis=' + (d.bandObj && d.bandObj() ? (d.bandObj().visible ? 1 : 0) : -1) +
         ' chn=' + (g.coneHat || 0).toFixed(2) + '/' + (g.chnShrink || 0).toFixed(2) +

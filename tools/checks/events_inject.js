@@ -16,8 +16,9 @@
         камнем прячутся, блик вспыхивает по униформе uFlare;
      - Игорь красит мешок в джинсу (map/bump меняются), мексиканец надевает
        сомбреро (объект появляется) и включает встроенную музыку;
-      - «Русский»: ушанка и ДВЕ бутылки на месте долей (стекло прозрачное,
-        доля проседает внутрь стекла, щетина под ним спрятана); «нИгорь»:
+      - «Русский»: ушанка, ДВА бумажных пояса «ВОДКА» вокруг долей и балалайка
+        (кожа при этом остаётся базовой формы, стекла нет, щетина спрятана);
+        «нИгорь»:
         бандана, кожа темнеет, мешок растёт, а низ НЕ пересекает пол;
         «Китаец»: соломенная конусная шляпа и сильно уменьшившиеся доли;
      - встроенные звуки (base64) реально декодируются: igor ≈ 1.07 с,
@@ -30,7 +31,14 @@
      node tools/check.js dist/debug.html events_inject.js --budget=120000                     */
 (function () {
   var L = [], errs = [], tries = 0;
-  window.onerror = function (m, s, l) { errs.push('' + m + '@' + l); };
+  window.onerror = function (m, s, l) {
+    errs.push('' + m + '@' + l);
+    /* если тело проверки бросило, заголовок всё равно обязан появиться:
+       иначе прогон «молча» заканчивается и CI не видит падения */
+    if (l && document.title.indexOf('EV ok') < 0) {
+      document.title = 'EV CRASH ' + m + '@' + l + ' done=' + L.length;
+    }
+  };
   function ok(cond, name, extra) {
     L.push((cond ? 'ok:' : 'BAD:') + name + (extra === undefined ? '' : '[' + extra + ']'));
   }
@@ -273,63 +281,110 @@
       d.updateHair(0);
       ok(d.hairVis() === 12, 'hair_back_after_jew', d.hairVis());
 
-      /* ---- 5c. «Русский»: ушанка и яички-бутылки ---- */
+      /* ---- 5c. «Русский»: ушанка, этикетки «ВОДКА», балалайка ---- */
       d.evEnd(); stepEv(80); d.apply();
       var bbase = d.bb();                       // базовый габарит: [dx, dy, dz, min.y]
       fireEvent(T.rus);
       stepEv(140);
       ok(g.vodka > 0.9 && g.ushanka > 0.9, 'rus_fields',
          g.vodka.toFixed(2) + '/' + g.ushanka.toFixed(2));
-      d.ushFx(g.ushanka, 0); d.botFx(g.vodka, 0); d.apply();
+      d.ushFx(g.ushanka, 0); d.vodFx(g.vodka); d.balFx(g.vodka, 0); d.apply();
       var uo = d.ushObj();
       ok(uo && uo.visible, 'rus_ushanka', uo ? (uo.visible ? 1 : 0) : 'null');
-      ok(d.kids(uo) >= 6, 'ushanka_parts', d.kids(uo));    // тулья, кант, 2 уха, 2 клапана, узел
-      /* звезды на ушанке нет: красный мешок в группе шапки — 0 */
+      ok(d.kids(uo) >= 6, 'ushanka_parts', d.kids(uo));  // тулья, кант, клапан, 2 уха, затылок
+      /* звезды на ушанке нет (её нет и в ushanka.glb): красный мешок — 0 */
       var redm = 0;
       if (uo) uo.traverse(function (o) {
         if (o.isMesh && o.material.color && o.material.color.r > 0.5 &&
             o.material.color.g < 0.3 && o.material.color.b < 0.3) redm++;
       });
       ok(redm === 0, 'rus_no_star', redm);
-      var bo = d.botObj();
-      ok(bo && bo.visible && d.botKids() === 2, 'rus_bottles', d.botKids());
-      /* видимость родителя ничего не доказывает: в r128 невидимая дочерняя
-         группа вырезает из рендера всю бутылку, поэтому считаем детей и меши */
-      ok(d.botVis() === 2, 'rus_bottles_visible', d.botVis());
-      /* стекло и спирт обязаны быть ПРОЗРАЧНЫМИ: без этого «водку» не видно,
-         а бутылка выглядит пластиковым цилиндром. Этикетка и пробка —
-         непрозрачные по смыслу (бумага и фольга), их здесь не считаем. */
-      var trn = 0, opa = 0;
-      if (bo) bo.traverse(function (o) {
-        if (o.isMesh && o.material.transparent) { trn++; if (o.material.opacity > 0.5) opa++; }
-      });
-      ok(trn >= 4 && opa >= 2, 'rus_bottle_glass', trn + '/' + opa);
-      /* бутылка сидит НА своей доле: X разные по знаку и одинаковы по модулю */
-      var bp0 = bo.children[0].position, bp1 = bo.children[1].position;
-      ok(bp0.x < -0.2 && bp1.x > 0.2 && Math.abs(Math.abs(bp0.x) - Math.abs(bp1.x)) < 0.15,
-         'rus_bottle_place', bp0.x.toFixed(2) + '/' + bp1.x.toFixed(2));
-      /* ЯИЧКИ СТАНОВЯТСЯ БУТЫЛКАМИ, а не «бутылки растут из яичек»: кожа
-         доли уходит на профиль бутылки (bottleMorph). Доля: большая часть
-         её вершин лежит НА профиле, кожа идёт от дна (y≈−0.66) до горлышка
-         (y≈+0.5) своей бутылки, стекло почти не прорезано кожей, нормали
-         остались единичными, а ширина мешка стала меньше ширины долей. */
-      var sp0 = d.botSp(0), sp1 = d.botSp(1);
-      ok(sp0[0] > 0.6 && sp1[0] > 0.6, 'rus_lobe_bottle',
-         sp0[0].toFixed(2) + '/' + sp1[0].toFixed(2));
-      ok(sp0[2] < -0.60 && sp0[3] > 0.40 && sp1[2] < -0.60 && sp1[3] > 0.40,
-         'rus_lobe_full',
-         sp0[2].toFixed(2) + '..' + sp0[3].toFixed(2) + '/' +
-         sp1[2].toFixed(2) + '..' + sp1[3].toFixed(2));
-      ok(sp0[1] < 120 && sp1[1] < 120, 'rus_no_glass_cut', sp0[1] + '/' + sp1[1]);
-      ok(sp0[4] === 0 && sp1[4] === 0, 'rus_normals_unit', sp0[4] + '/' + sp1[4]);
+      /* ЯИЧКИ ОСТАЮТСЯ ЯИЧКАМИ: форма при «Русском» ровно базовая — ни
+         просадки, ни морфа. Стеклянных мешков тоже больше нет: стекло
+         «Русского» было единственным clearcoat-материалом в group, кроме
+         бриллианта «Ювелира», а он сейчас выключен (невиден). */
       var bsk = d.bb();
-      ok(bsk[0] < bbase[0] - 0.10, 'rus_lobe_bottle_w',
-         bbase[0].toFixed(3) + '->' + bsk[0].toFixed(3));
-      /* щетина под стеклом не имеет права торчать — как под джинсой и камнем */
+      ok(Math.abs(bsk[0] - bbase[0]) < 0.01 && Math.abs(bsk[1] - bbase[1]) < 0.01,
+         'rus_shape_same', bbase[0].toFixed(3) + '/' + bsk[0].toFixed(3));
+      var cc = 0;
+      d.group.traverse(function (o) {
+        if (o.isMesh && o.visible && o.material.clearcoat > 0) cc++;
+      });
+      ok(cc === 0, 'rus_no_glass', cc);
+      var lo = d.vodObj();
+      ok(lo && lo.visible && d.vodKids() === 2, 'rus_labels', d.vodKids());
+      /* видимость родителя ничего не доказывает: в r128 невидимая дочерняя
+         mesh выпадает из рендера, поэтому считаем реально рисуемые меши */
+      ok(d.vodVis() === 2, 'rus_labels_visible', d.vodVis());
+      /* бумага: у обоих поясов есть карта (печатный рисунок) и они двусторонние
+         — у пояса нет thickness, без DoubleSide половина лента исчезает */
+      var pap = 0;
+      if (lo) lo.children.forEach(function (o) {
+        if (o.isMesh && o.material.map && o.material.map.image &&
+            o.material.map.image.width >= 512 && o.material.side === THREE.DoubleSide) pap++;
+      });
+      ok(pap === 2, 'rus_label_paper', pap);
+      /* пояс сидит на СВОЕЙ доле: X разные по знаку и одинаковы по модулю */
+      var lp0 = lo.children[0].position, lp1 = lo.children[1].position;
+      ok(lp0.x < -0.2 && lp1.x > 0.2 && Math.abs(Math.abs(lp0.x) - Math.abs(lp1.x)) < 0.15,
+         'rus_label_place', lp0.x.toFixed(2) + '/' + lp1.x.toFixed(2));
+      /* пояс — пояс, а не скорлупа: его масштаб равен полуосям доли
+         (0.360 × 0.560), т.е. геометрия обнимает эллипс, а не сферу */
+      var ls0 = lo.children[0].scale;
+      ok(Math.abs(ls0.x - 0.360) < 0.02 && Math.abs(ls0.z - 0.560) < 0.02,
+         'rus_label_radii', ls0.x.toFixed(3) + '/' + ls0.z.toFixed(3));
+      /* Посадка пояса по живой коже: считаем только вершины своей доли,
+         попавшие в полосу высоты пояса И в его дугу (разворот — к другой доле,
+         там бумаги нет). Радиус бумаги берём НЕ из констант, а из самой
+         геометрии пояса: ряды цилиндра и есть профиль. `cut` — кожа, которая
+         выпирает НАРРУЖУ бумаги (она прорезала бы этикетку); `cover` — доля
+         кожи под бумагой: она обязана быть заметной, иначе этикетка висит
+         в воздухе и не охватывает яичко. */
+      var K = d.vodK(), P = d.mesh.geometry.attributes.position.array;
+      function labStat(i) {
+        var m = lo.children[i], f = d.vodF(i), WL = i ? d.wr : d.wl;
+        var rx = m.scale.x, rz = m.scale.z, hy = K[1] * 0.5, cy = f[1] + K[2];
+        var g = m.geometry.attributes.position.array, ys = [], rs = [], q;
+        for (q = 1; q + 1 < g.length; q += 3) {
+          ys.push(g[q]); rs.push(Math.sqrt(g[q - 1] * g[q - 1] + g[q + 1] * g[q + 1]));
+        }
+        function paperR(yu) {
+          var y = Math.max(-0.5, Math.min(0.5, yu)), w, bd = 1e9, bi = 0;
+          for (w = 0; w < ys.length; w++) { var e2 = Math.abs(ys[w] - y); if (e2 < bd) { bd = e2; bi = w; } }
+          return rs[bi];
+        }
+        var th0 = K[3 + i], arc = K[5], n = 0, under = 0, cut = 0;
+        for (var k = 0, c = WL.length; k < c; k++) {
+          if (WL[k] <= 0.35) continue;
+          var dy = P[k * 3 + 1] - cy;
+          if (dy < -hy || dy > hy) continue;
+          var dx = P[k * 3] - f[0], dz = P[k * 3 + 2] - f[2];
+          var u = (Math.atan2(dx, dz) * 57.29578 - th0) % 360;
+          if (u < 0) u += 360;
+          if (u > arc) continue;
+          var rr = Math.sqrt((dx * dx) / (rx * rx) + (dz * dz) / (rz * rz));
+          n++;
+          if (rr > paperR(dy / K[1])) cut++; else under++;
+        }
+        return [n ? under / n : 0, cut, n];
+      }
+      var ls1 = labStat(0), ls2 = labStat(1);
+      ok(ls1[0] > 0.9 && ls2[0] > 0.9, 'rus_label_cover',
+         ls1[0].toFixed(2) + '/' + ls2[0].toFixed(2));
+      ok(ls1[1] === 0 && ls2[1] === 0, 'rus_no_paper_cut', ls1[1] + '/' + ls2[1]);
+      /* балалайка: инструмент целиком рисуется и висит ПЕРЕД мешком и над
+         полом — иначе он режет кожу или проваливается сквозь пол */
+      var bal = d.balObj();
+      ok(bal && bal.visible && d.balKids() >= 12, 'rus_balalaika', d.balKids());
+      var bb3 = new THREE.Box3().setFromObject(bal);
+      ok(bb3.min.z > 0.55 && bb3.min.y > d.floor, 'rus_balalaika_place',
+         bb3.min.z.toFixed(2) + '/' + bb3.min.y.toFixed(2));
+      /* щетина под бумагой не имеет права торчать — как под джинсой и камнем */
       d.updateHair(0);
       ok(d.hairVis() === 0, 'rus_hair_hidden', d.hairVis());
-      d.evEnd(); stepEv(160); d.ushFx(g.ushanka, 0); d.botFx(g.vodka, 0); d.apply();
-      ok(!uo.visible && !bo.visible, 'rus_costume_off');
+      d.evEnd(); stepEv(160);
+      d.ushFx(g.ushanka, 0); d.vodFx(g.vodka); d.balFx(g.vodka, 0); d.apply();
+      ok(!uo.visible && !lo.visible && !d.balObj().visible, 'rus_costume_off');
       ok(g.vodka === 0 && g.ushanka === 0, 'rus_fields_off', g.vodka + '/' + g.ushanka);
       var bback = d.bb();
       ok(Math.abs(bback[0] - bbase[0]) < 0.02, 'rus_shape_back',
@@ -622,9 +677,9 @@
          d.gemObj().visible + '/' + d.gemU.uFlare.value);
       /* предметы новых событий обязано не только обнулить поля — они должны
          быть СПРЯТАНЫ, а форма мешка обязана вернуться к базовой */
-      ok(!d.ushObj().visible && !d.botObj().visible && !d.bandObj().visible &&
-         !d.coneObj().visible, 'restart_costume_off',
-         [d.ushObj().visible, d.botObj().visible, d.bandObj().visible,
+      ok(!d.ushObj().visible && !d.vodObj().visible && !d.balObj().visible &&
+         !d.bandObj().visible && !d.coneObj().visible, 'restart_costume_off',
+         [d.ushObj().visible, d.vodVis(), d.balVis(), d.bandObj().visible,
           d.coneObj().visible].join('/'));
       d.apply();
       var bres = d.bb();

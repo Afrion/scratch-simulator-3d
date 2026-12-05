@@ -209,7 +209,8 @@ function restartGame() {
   S.shake = 0; S.negFlash = 0; S.pointerT = nowS();
   setGoldLook(0, -1); setColdFx(0); setDenimFx(0); setSombreroLook(0, 0); setMaracaLook(0);
   setGemLook(0, 0);
-  setUshankaLook(0, 0); setBandanaLook(0, 0); setConeLook(0, 0); setBottleLook(0, 0);
+  setUshankaLook(0, 0); setBandanaLook(0, 0); setConeLook(0, 0);
+  setVodkaLook(0); setBalalaikaLook(0, 0);
   voiceStopAll();          // длинная дорожка события не должна пережить рестарт
   applyHairFx(0, 0, -1, 0);
   group.rotation.z = 0;
@@ -491,8 +492,8 @@ function animate() {
     /* волосы красятся от обоих состояний сразу (холод — цвет материала,
        золото — по экземплярам); функция квантует перекрас сама */
     applyHairFx(S.cold, S.goldAmount, S.goldIndex,
-                /* под бутылками водки волос тоже не остаётся: стекло сидит
-                   на месте доли, и волоски торчали бы сквозь него */
+                /* под этикетками «Русского» волос тоже не остаётся: пояс
+                   сидит впритык к коже, и щетина торчала бы из-под бумаги */
                 clamp(S.denim + S.gem + S.vodka, 0, 1));
     /* джинса «Игоря»: своя карта и bump; материал обновляет одна функция,
        поэтому порядок вызова с setColdFx не важен */
@@ -557,13 +558,14 @@ function animate() {
     group.rotation.z = S.sideLeanNow + (S.salsa > 0.001 ? 0.05 * Math.sin(t * 3.5 + 1.2) * S.salsa : 0);
     setSombreroLook(S.sombrero, t);
     setMaracaLook(S.maraca);   // яички-маракасы проступают вслед за шляпой
-    /* Костюм трёх новых событий (js2f): ушанка, бандана, соломенная шляпа и
-       яички-бутылки. ВЫЗЫВАТЬ ПОСЛЕ wobApply: бутылка едет за центром доли,
-       а тот пересчитывает wobApply, иначе стекло отстаёт от качания. */
+    /* Костюм трёх новых событий (js2f): ушанка, бандана, соломенная шляпа,
+       этикетки «ВОДКА» и балалайка. ВЫЗЫВАТЬ ПОСЛЕ wobApply: пояс едет за
+       центром доли, а тот пересчитывает wobApply, иначе бумага отстаёт. */
     setUshankaLook(S.ushanka, t);
     setBandanaLook(S.bandana, t);
     setConeLook(S.coneHat, t);
-    setBottleLook(S.vodka, t);
+    setVodkaLook(S.vodka);
+    setBalalaikaLook(S.vodka, t);
 
     controls.autoRotate = (S.phase === 'play' || S.phase === 'start');
     /* спящая мошонка почти не крутится: 0.1 об/с вместо 0.85 — кадр

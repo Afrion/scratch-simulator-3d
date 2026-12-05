@@ -391,11 +391,6 @@ function updateHair(t) {
      в воздухе. */
   var SH = shapeCalc(), evOn = SH.on;
   var evGx = SH.gx, evGy = SH.gy, evGz = SH.gz, evPiv = SH.piv, evL = SH.lobe;
-  /* «Русский»: кожа доли морфится в профиль бутылки (bottleMorph, js2f) —
-     корни волос идут по тому же морфу, иначе на кадрах превращения щетина
-     торчит из стекла (при a > 0.98 её и так прячет гейт denim+gem+vodka) */
-  var hbotA = S.vodka || 0;
-  if (hbotA > 0.0005) bottleFrames(hbotA);
   /* вмятина под пальцем — та же, что в wobApply, иначе при нажатии кожа
      проминается, а основания волос остаются висеть над ней */
   var dd = DENT.t > 0 ? DENT.a * DENT.t * DENT.t : 0;
@@ -460,18 +455,6 @@ function updateHair(t) {
         px += (LOBE_C[1].x - px) * hf1; py += (LOBE_C[1].y - py) * hf1; pz += (LOBE_C[1].z - pz) * hf1;
       }
     }
-    /* морф доли в бутылку — ОНА же формула, что в wobApply (пункт 7):
-       волос сидит в коже, поэтому уходит на профиль бутылки вместе с ней */
-    if (hbotA > 0.0005) {
-      var hsel = d.wl[i], hii = 0;
-      if (d.wr[i] > hsel) { hsel = d.wr[i]; hii = 1; }
-      var hm = hbotA * smoothstep(0.34, 0.52, hsel);
-      if (hm > 0.0004) {
-        bottleMorph(px, py, pz, hii, hm, wobBot);
-        px = wobBot[0]; py = wobBot[1]; pz = wobBot[2];
-      }
-    }
-
     /* направление: нормальная составляющая 0.72 — корешок выходит под углом,
        а дуга ленты дальше отводит волос наружу, поэтому кончик торчит над
        кожей, как на фото, и не тонет в складках */
@@ -759,12 +742,13 @@ function initScene() {
   buildMaraca();       // роспись яичек «маракасы» для события «Мексиканец»
   buildSombrero();     // шляпа «мексиканца»: висит на шее, видна только во время события
   buildGem();          // бриллиантовый слой события «Ювелир» (грани — из нормалей)
-  /* Костюм трёх новых событий (js2f). ПОСЛЕ buildGem: бутылкам нужно то же
-     отражение окружения (GEM_ENV + PMREM), что и бриллианту. */
-  buildUshanka();        // ушанка «Русского»
+  /* Костюм трёх новых событий (js2f). ПОСЛЕ buildGem: порядок склейки общий,
+     а этикетке и балалайке отражение окружения не нужно — стекло убрали. */
+  buildUshanka();        // ушанка «Русского» (профиль снят с ushanka.glb)
   buildBandana();        // бандана «нИгоря»
   buildConeHat();        // соломенная конусная шляпа «Китайца»
-  buildBottles();        // яички-бутылки водки (сначала GEM_ENV из buildGem)
+  buildVodkaLabels();    // этикетки «ВОДКА» вокруг долей (кожа остаётся кожей)
+  buildBalalaika();      // балалайка «Русского»
   buildHair();
   buildParticles();
   buildMist();

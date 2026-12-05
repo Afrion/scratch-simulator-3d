@@ -50,7 +50,7 @@ node tools/check.js dist/debug.html jewel_inject.js --budget=30000
 #   TITLE: JEW ok=13/13 op=… cut=16/24/0.009 facets=324 badn=0 glow=1 hair=0
 #     conf=34 rar=rar4 frames=… play=0.1… nan=0 bad=none
 node tools/check.js dist/debug.html events_inject.js --budget=120000
-#   TITLE: EV ok=186/186 bad=none T=… clips=-1/-1/-1 ctx=suspended errs=none
+#   TITLE: EV ok=188/188 bad=none T=… clips=-1/-1/-1 ctx=suspended errs=none
 #   (clips=-1 в headless — норма: decodeAudioData не успевает; эти проверки самим тестом
 #    помечены skip, а звук проверяется clips_inject.js ниже)
 node tools/check.js dist/debug.html interactive_inject.js --budget=120000 --timeout=240000
@@ -58,7 +58,7 @@ node tools/check.js dist/debug.html interactive_inject.js --budget=120000 --time
 #   (96-я проверка — skip:combo_reset_after_idle: в headless rAF почти не крутится,
 #    это единственный «не ok», он ожидаем и не считается падением)
 node tools/check.js dist/debug.html meta_inject.js --budget=60000
-#   TITLE: MTA ok=139/139 bad=none T=… || errs=none
+#   TITLE: MTA ok=129/129 bad=none T=… || errs=none
 #   (T — секунды РЕАЛЬНОГО времени с старта страницы, значение плавает по машине;
 #    в --expect его не зашивают)
 #   (имя из куки, чистка имён, отсутствие стены текста на старте, панели ПОМОЩЬ/РЕКОРДЫ,
@@ -90,9 +90,9 @@ node tools/check.js dist/debug.html clips_inject.js --budget=1500000 --timeout=2
 | `gold_score_inject.js` | `ok=1 eq=1.*errs=none` |
 | `quake_inject.js` | `nan=0 errs=none` |
 | `jewel_inject.js` (`--budget=30000`) | `ok=13/13` |
-| `events_inject.js` (`--budget=120000`) | `ok=186/186 bad=none` |
+| `events_inject.js` (`--budget=120000`) | `ok=188/188 bad=none` |
 | `interactive_inject.js` (`--budget=120000 --timeout=240000`) | `ok=9[56]/96 bad=none` |
-| `meta_inject.js` (`--budget=60000`) | `ok=139/139 bad=none` |
+| `meta_inject.js` (`--budget=60000`) | `ok=129/129 bad=none` |
 | `clips_inject.js` (`--budget=1500000 --timeout=200000`) | `ok=111111.*st=ok/ok/ok/ok/ok/ok.*dok=6/6.*ck=[0-9]` |
 
 ## Правила флагов
@@ -108,7 +108,7 @@ node tools/check.js dist/debug.html clips_inject.js --budget=1500000 --timeout=2
 - `--expect=регулярка` — код возврата 1, если такой строки нет в заголовке. Без неё
   прогон «зелёный» и тогда, когда проверка внутри инжекта провалилась: инжект пишет итог
   в `<title>` при любом раскладе. Поэтому у каждого прогона в `ci.yml` и `release.yml` свой
-  `--expect` (`errs=none`, `nan=0`, `ok=186/186 bad=none` у событий и `ok=139/139 bad=none`
+  `--expect` (`errs=none`, `nan=0`, `ok=188/188 bad=none` у событий и `ok=129/129 bad=none`
   у меты, `ok=111111.*dok=6/6.*ck=[0-9]` у дорожек), и локально стоит гонять так же.
 - Числа в `ok=N/M` писать **фиксированными**, не обратной ссылкой `ok=([0-9]+)/\1`: она
   принимает и `ok=0/0`, когда проверка до своих шагов не дошла.
@@ -192,12 +192,13 @@ pwsh tools/ps1/shotany.ps1 dist/index.html ui_inject.js "0,0.15,3.0" shot_ui_lb.
   `gc_inject.js` запускает игру, включает событие и ставит камеру,
   `release_inject.js` — скриншотный инжект боевой сборки (без `__DBG`). Камера по умолчанию
    `1.30,0.58,4.25,0,0.08,0`; для `neg` (мошонка +45 %) её отодвигают до `1.30,0.58,4.70,0,0.10,0`,
-   у `rus` цель по y ставят `0.00` — бутылки висят ниже доли.
+   у `rus` цель по y ставят `0.00` — бумажный пояс «ВОДКА» на широкой части доли, а
+   ниже мошонки висит балалайка.
 - **Любую правку, влияющую на внешний вид, подтверждать скриншотом**, а не только
   отсутствием ошибок.
 - Если читающая агентская модель не видит картинки, скриншот всё равно проверяют ЧИСЛАМИ:
   `[System.Drawing.Bitmap]::FromFile()` по PNG считают сигнатуры в полосах (доля розовой
-  кожи, белые пиксели узора, серо-белые блики стекла (их в `rus` в разы больше, чем в
+  кожи, белые пиксели узора, белые пиксели бумаги «ВОДКА» (их в `rus` в разы больше, чем в
   `none`), соломенный конус) и сравнивают с кадром `none`
   при той же камере. Это НЕ замена взгляду, а способ не соврать про кадр: цифры обязаны
   сойтись с `*_fields` / `*_off` / `restart_costume_off` из `events_inject.js`.

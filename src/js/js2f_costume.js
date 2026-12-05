@@ -1,5 +1,5 @@
 /* js2f_costume.js — «костюм» трёх новых событий:
-     «Русский»  → ушанка + яички-бутылки водки (ushanka/vodka);
+     «Русский»  → ушанка + этикетка «ВОДКА» вокруг каждой доли + балалайка;
      «нИгорь»   → бандана как у 2Pac (bandana);
      «Китаец»   → соломенная конусная шляпа (coneHat).
    Все предметы висят на group (как сомбреро в js2e) и надеваются пружиной:
@@ -8,7 +8,6 @@
 var ushanka = null, FUR_TEX = null;
 var bandana = null, BAND_TEX = null;
 var coneHat = null, CONE_TEX = null;
-var bottles = null, bottlePair = null, BOTTLE_ENV = null;
 /* Посадка по высоте (локальные координаты group): ушанка и конусная шляпа
    сидят на «шейке», как сомбреро (0.80); бандана обнимает шейку мешка,
    поэтому её высота и масштаб едут вместе с ростом формы (shapeCalc). */
@@ -40,50 +39,74 @@ function furTexture() {
   return tex;
 }
 
+/* Профиль тульи снят с ushanka.glb меркой, а не на глаз: 8831 вершину модели
+   разложили на 16 слоёв по высоте и взяли максимальный горизонтальный радиус
+   слоя. Модель НЕ грузим — геометрия своя, похожая. Масштаб 0.64 к нашим
+   единицам (в glb шапка 1.33 широкая и 1.99 высокая). Тулья — тело вращения
+   по этому профилю: широкая, почти цилиндрическая, с плосковатой макушкой,
+   а НЕ куполом. Самое широкое место — y = -0.352, на 25% ниже центра: там
+   меховой кант. Ниже канта модель сжимается по z к +0.15..0.20 — значит
+   клапан отпущен ВПЕРЁД (не завязан на затылке), и боковые/задний подняты. */
+var USH_PROV = [
+  [0.397, -0.595], [0.431, -0.512], [0.470, -0.435], [0.488, -0.352],
+  [0.487, -0.275], [0.477, -0.198], [0.468, -0.115], [0.461, -0.038],
+  [0.444,  0.045], [0.427,  0.122], [0.445,  0.205], [0.443,  0.282],
+  [0.445,  0.358], [0.433,  0.442], [0.401,  0.518], [0.369,  0.602],
+  [0.260,  0.640], [0.000,  0.648]
+];
+var USH_UP = 0.125;                 // низ тульи там же, где был у старой шапки
+
 function buildUshanka() {
   FUR_TEX = furTexture();
   var fur = new THREE.MeshStandardMaterial({
     color: 0xffffff, roughness: 0.96, metalness: 0.0,
     map: FUR_TEX, bumpMap: FUR_TEX, bumpScale: 0.022
   });
+  /* лист меха на клапане виден и лицом, и изнанкой — иначе клапан исчезает
+     наполовину при повороте головы */
+  var pelt = new THREE.MeshStandardMaterial({
+    color: 0xffffff, roughness: 0.96, metalness: 0.0, side: THREE.DoubleSide,
+    map: FUR_TEX, bumpMap: FUR_TEX, bumpScale: 0.022
+  });
   ushanka = new THREE.Group();
-  /* Тулья — низкий круглый верх: ушанка ШИРЕ, чем выше. Сфера 0.40,
-     срезанная по 0.62π и сплюснутая по вертикали, — не шишка на голове. */
-  var crown = new THREE.Mesh(
-    new THREE.SphereGeometry(0.40, 32, 20, 0, 6.283185, 0, Math.PI * 0.62), fur);
-  crown.scale.set(1.0, 0.86, 1.0);
-  crown.position.y = 0.02;
-  ushanka.add(crown);
-  /* Меховой кант по низу — валик, к которому пришиты уши. Он ШИРЕ тульи
-     (0.400 + 0.135), поэтому шапка читается меховой оправой, а не куполом. */
-  var roll = new THREE.Mesh(new THREE.TorusGeometry(0.400, 0.135, 16, 48), fur);
+  /* Тулья — тело вращения по замеренному профилю. Радиус сверху вниз растёт
+     от 0.37 до 0.49 и только у макушки загибается внутрь. */
+  var pts = [];
+  for (var i = 0; i < USH_PROV.length; i++) {
+    pts.push(new THREE.Vector2(USH_PROV[i][0], USH_PROV[i][1] + USH_UP));
+  }
+  ushanka.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 48), fur));
+  /* Меховой кант — валик в самом широком месте профиля (y = -0.227 после
+     сдвига), снаружи 0.515: шапка читается меховой оправой, а не куполом. */
+  var roll = new THREE.Mesh(new THREE.TorusGeometry(0.430, 0.085, 16, 48), fur);
   roll.rotation.x = Math.PI / 2;
-  roll.position.y = -0.155;
+  roll.position.y = -0.227;
   ushanka.add(roll);
-  /* Уши: два клапана по бокам, свисают ниже канта. Тонкие по X и широкие
-     по Z — как меховой клапан, закрывающий ухо и щёку, а не подушечка. */
+  /* Отпущенный клапан спереди: лист меха вниз от канта, нижней кромкой
+     наружу (bend < 0 у curvePlane уводит низ к +z). Держим его снаружи
+     шейки мешка (её полуширина у основания шапки ~0.39), иначе клапан
+     тонул бы в шейке. */
+  var flap = new THREE.Mesh(curvePlane(0.700, 0.420, 10, -0.130), pelt);
+  flap.position.set(0, -0.290, 0.352);
+  flap.rotation.x = 0.10;
+  ushanka.add(flap);
+  /* Боковые уши подняты и убираются под кант: в glb они не выходят за
+     силуэт тульи (x 0.42 при профиле 0.43), поэтому это валики ПОД профилем,
+     а не лопухи наружу. */
   for (var s2 = -1; s2 <= 1; s2 += 2) {
-    var flap = new THREE.Mesh(new THREE.SphereGeometry(0.30, 24, 16), fur);
-    flap.scale.set(0.30, 1.30, 0.98);
-    flap.position.set(s2 * 0.398, -0.400, 0.005);
-    flap.rotation.z = s2 * 0.06;
-    ushanka.add(flap);
+    var ear = new THREE.Mesh(new THREE.SphereGeometry(0.30, 24, 16), fur);
+    ear.scale.set(0.26, 0.72, 1.05);
+    ear.position.set(s2 * 0.372, 0.030, 0.010);
+    ear.rotation.z = s2 * 0.10;
+    ushanka.add(ear);
   }
-  /* Передний и задний клапаны подняты и завязаны — классическая ушанка
-     «с задранными ушами»: по дуге лежат на тулье, краем на канте. */
-  for (s2 = 0; s2 < 2; s2++) {
-    var fold = new THREE.Mesh(new THREE.SphereGeometry(0.30, 24, 16), fur);
-    fold.scale.set(0.94, 0.30, 0.52);
-    fold.position.set(0, 0.075, s2 ? -0.335 : 0.335);
-    fold.rotation.x = s2 ? 0.52 : -0.52;
-    ushanka.add(fold);
-  }
-  /* узелок тесёмок, за которые завязаны поднятые клапаны */
-  var knot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), fur);
-  knot.position.set(0, -0.285, 0.418);
-  ushanka.add(knot);
-  /* ЗВЕЗДЫ НЕТ. Ушанка читается мехом, кантом и поднятыми ушами; звезде
-     здесь не было места (её лучи тонули в меху тульи). */
+  /* Задний клапан тоже поднят: нижние слои glb по -z почти не выступают. */
+  var back = new THREE.Mesh(new THREE.SphereGeometry(0.30, 24, 16), fur);
+  back.scale.set(0.92, 0.46, 0.44);
+  back.position.set(0, 0.060, -0.330);
+  back.rotation.x = -0.16;
+  ushanka.add(back);
+  /* ЗВЕЗДЫ НЕТ — в glb её тоже нет; узор читается мехом, кантом и клапаном. */
   ushanka.position.set(0, USH_Y, 0);
   ushanka.scale.setScalar(0.0001);
   ushanka.visible = false;
@@ -286,261 +309,303 @@ function setConeLook(a, t) {
   coneHat.rotation.x = -0.06 * Math.cos(t * 1.8) * a;
 }
 
-/* ---------------- БУТЫЛКИ ВОДКИ («Русский») ----------------
-   Яички становятся бутылками: стекло, внутри — спирт с видимым уровнем,
-   сверху пробка и этикетка. Стекло — ОТДЕЛЬНАЯ геометрия, но форму задаёт
-   не оно: кожа доли морфится на тот же профиль (bottleMorph ниже). Пока
-   доли только проседали к центру, сфера выпирала из стекла по бокам, и
-   бутылка выглядела выросшей из яичка.
-   Стекло полупрозрачное с strong clearcoat и отражением окружения:
-   без отражений оно выглядит плёнкой, а не стеклом. */
-var BOTTLE_PROF = [
-  [0.000, -0.660], [0.205, -0.660], [0.232, -0.640], [0.240, -0.606],
-  [0.240, 0.020],  [0.234, 0.110],  [0.206, 0.196], [0.146, 0.262],
-  [0.100, 0.312],  [0.092, 0.420],  [0.101, 0.462], [0.104, 0.520],
-  [0.098, 0.560],  [0.000, 0.566]
-];
-var BOTTLE_LIQ = [
-  [0.000, -0.636], [0.200, -0.636], [0.224, -0.618], [0.228, -0.590],
-  [0.228, 0.050],  [0.224, 0.090],  [0.160, 0.116], [0.000, 0.118]
-];
+/* ---------------- ЭТИКЕТКА «ВОДКА» И БАЛАЛАЙКА («Русский») ----------------
+   Яички при «Русском» остаются ЯИЧКАМИ: форма ровно та же, что без события
+   (ни просадки, ни морфа — BOTTLE_SINK = 0 в js2c). Вокруг каждой доли —
+   бумажный пояс «ВОДКА». Он повторяет эллипс сечения доли на своей высоте и
+   держится на 5.5% наружу кожи, поэтому не режет её при качании, сжатии и
+   вмятине под пальцем. Пояс — не полное кольцо, а дуга 300°: разрыв смотрит
+   внутрь, туда, где доли смыкаются (полное кольцо прорезало бы соседнюю долю).
+   Балалайка — отдельный предмет на group: треугольная дека с розеткой, гриф,
+   головка с колками, три струны. Мошонка лежит на деке, как ладонь, и
+   балалайка едет за мешком теми же весами, что и одежда.
+   Волосы на время события прячутся гейтом denim+gem+vodka: щетина торчала
+   бы из-под бумаги. */
+var labelPair = null, labelMat = null, LABEL_TEX = null;
+var labelMeshes = [null, null];
+var balalaika = null, WOOD_TEX = null;
+var VOD_F = [{ x: 0, y: 0, z: 0, gx: 1, gz: 1 }, { x: 0, y: 0, z: 0, gx: 1, gz: 1 }];
+var LAB_K = 1.055;              // бумага чуть наружу кожи (складки кожи ±0.01)
+var LAB_H = 0.300;              // высота пояса
+var LAB_UP = 0.100;             // пояс на самой широкой части доли
+var LAB_ARC = Math.PI * 5 / 3;  // дуга пояса: 300°, разворот к другой доле
+var LAB_NB = 9;                 // слоёв профиля = heightSegments + 1 у пояса
+var LAB_LUT = [null, null];
+var BAL_SC = 0.72;              // балалайка ~= по размеру мошонке
+var BAL_X = -0.55, BAL_Y = -1.28, BAL_Z = 0.86;   // посадка: дека перед мешком
+var BAL_RX = 0.18, BAL_RY = 0.00, BAL_RZ = -0.95; // дека к лицу, гриф вправо-вверх
 
-/* -------- КОЖА ДОЛИ СТАНОВИТСЯ БУТЫЛКОЙ --------
-   Яичко НЕ прячется под стеклом — оно САМО принимает профиль бутылки:
-   вершина своей доли уходит на поверхность BOTTLE_PROF, чуть внутрь стекла.
-   Пока доли просто сжимались к центру (BOTTLE_SINK), сфера выпирала из
-   стекла по бокам и бутылка выглядела выросшей из яичка.
-   Высотная параметризация одна на всю долю: низ доли -> дно бутылки, верх
-   доли -> горлышко; на a=0.5 видно, как яичко ОБРАЩАЕТСЯ в бутылку.
-   Формула ОДНА для кожи (wobApply, js2b) и корней волос (updateHair, js3),
-   как и остальные формы событий. */
-var BOT_SKIN = 0.940;                        // кожа держится внутри стекла
-var BOT_DN = [0.640, 0.640], BOT_UP = [0.720, 0.720], BOT_SPAN_OK = 0;
-var BOT_F = [{ x: 0, y: 0, z: 0, s: 1 }, { x: 0, y: 0, z: 0, s: 1 }];
-var BOT_LUT = null;
-
-/* Реальные высоты каждой доли по БАЗОВОЙ геометрии: морф обязан попасть
-   низом доли в дно бутылки, а верхом — в пробку. Брать их «на глаз»
-   нельзя — доли разные (левая короче правой), и у бутылки снизу остаётся
-   пустое стекло, а сверху кожа не дотягивает до горлышка. */
-function botSpans() {
-  if (BOT_SPAN_OK) return;
-  BOT_SPAN_OK = 1;
-  for (var i = 0; i < 2; i++) {
-    var W = i ? wobWR : wobWL, c = LOBE_C[i], dn = 0.05, up = 0.05;
-    for (var k = 0, n = W.length; k < n; k++) {
-      if (W[k] <= 0.35) continue;
-      var y = wobBase[k * 3 + 1] - c.y;
-      if (y < 0 && -y > dn) dn = -y;
-      if (y > 0 && y > up) up = y;
-    }
-    BOT_DN[i] = dn; BOT_UP[i] = up;
-  }
-}
-
-/* Профиль, приведённый к коже: y, r и наклон dr/dy по 97 узлам t = 0..1.
-   Плоское дно (dy = 0) даёт наклон ~бесконечность, поэтому нормаль там
-   строго вниз, а не «вбок». */
-function bottleLUT() {
-  if (BOT_LUT) return BOT_LUT;
-  var N = 97, ys = new Float32Array(N), rs = new Float32Array(N), ds = new Float32Array(N);
-  var y0 = BOTTLE_PROF[0][1], y1 = BOTTLE_PROF[BOTTLE_PROF.length - 1][1];
-  for (var k = 0; k < N; k++) {
-    var y = y0 + (y1 - y0) * k / (N - 1), j = 1;
-    while (j < BOTTLE_PROF.length - 1 && BOTTLE_PROF[j][1] < y) j++;
-    var pa = BOTTLE_PROF[j - 1], pb = BOTTLE_PROF[j];
-    var dy = pb[1] - pa[1], dr = pb[0] - pa[0];
-    var u = dy > 1e-6 ? (y - pa[1]) / dy : 0;
-    ys[k] = y;
-    rs[k] = (pa[0] + dr * u) * BOT_SKIN;
-    ds[k] = dy > 1e-6 ? dr / dy : (dr > 1e-6 ? -1e3 : (dr < -1e-6 ? 1e3 : 0));
-  }
-  BOT_LUT = { n: N, y: ys, r: rs, d: ds };
-  return BOT_LUT;
-}
-
-/* Кадр бутылки i в локальных координатах group: центр доли плюс те же
-   слагаемые, что у кожи в wobApply (форма события, перенос за яичком,
-   маятник). Одну функцию зовут и стекло, и морф кожи — иначе они
-   разъедутся, и кожа снова выпряет из-под стекла. */
-function bottleFrames(a) {
-  botSpans();
+/* Живой кадр доли: те же слагаемые, что у кожи в wobApply и у корней волос в
+   updateHair; множители формы даёт только shapeCalc. Без них этикетка
+   отстаёт от кожи на кадрах «Китайца» и «нИгоря», если события наложатся. */
+function vodFrames() {
   var SH = shapeCalc();
-  var s = a < 0.70 ? 1.10 * smoothstep(0, 0.70, a) : lerp(1.10, 1, smoothstep(0.70, 1, a));
   for (var i = 0; i < 2; i++) {
-    var c = LOBE_C[i], f = BOT_F[i], lb = WOB.lobes[i], bd = WOB.body;
+    var c = LOBE_C[i], f = VOD_F[i], lb = WOB.lobes[i], bd = WOB.body;
     var x = c.x * SH.gx, y = SH.piv + (c.y - SH.piv) * SH.gy, z = c.z * SH.gz;
     x += (c.x - x) * SH.lobe; y += (c.y - y) * SH.lobe; z += (c.z - z) * SH.lobe;
     f.x = x + lb.x + 0.90 * (bd.x + WOB.trX + WOB.qX);
     f.y = y + lb.y + 0.90 * (bd.y + WOB.trY + WOB.qY);
     f.z = z + lb.z + 0.90 * (bd.z + WOB.trZ + WOB.qZ);
-    f.s = s;
+    f.gx = SH.gx; f.gz = SH.gz;
   }
-  return s;
 }
 
-/* Морф одной точки: (x,y,z) -> out[0..2], нормаль out[3..5]; m — доля
-   морфа (0 = кожа как есть, 1 = поверхность бутылки). Нормаль — от тела
-   вращения: радиальное направление плюс наклон профиля. */
-function bottleMorph(x, y, z, i, m, out) {
-  var L = bottleLUT(), f = BOT_F[i], s = f.s;
-  var lx = (x - f.x) / s, ly = (y - f.y) / s, lz = (z - f.z) / s;
-  var tt = (ly + BOT_DN[i]) / (BOT_DN[i] + BOT_UP[i]);
-  if (tt < 0) tt = 0; else if (tt > 1) tt = 1;
-  var kf = tt * (L.n - 1), k0 = kf | 0, k1 = k0 + 1 < L.n ? k0 + 1 : k0, u = kf - k0;
-  var yT = L.y[k0] + (L.y[k1] - L.y[k0]) * u;
-  var rT = L.r[k0] + (L.r[k1] - L.r[k0]) * u;
-  var dr = L.d[k0] + (L.d[k1] - L.d[k0]) * u;
-  var rc = Math.sqrt(lx * lx + lz * lz), ux = 0, uz = 0;
-  if (rc > 1e-5) {
-    ux = lx / rc; uz = lz / rc;
-    var f2 = (rc + (rT - rc) * m) / rc;
-    lx *= f2; lz *= f2;
-  }
-  ly += (yT - ly) * m;
-  out[0] = f.x + lx * s; out[1] = f.y + ly * s; out[2] = f.z + lz * s;
-  var nx = ux, ny = -dr, nz = uz;
-  var ln = Math.sqrt(nx * nx + ny * ny + nz * nz);
-  if (ln < 1e-6) { nx = 0; ny = ly < 0 ? -1 : 1; nz = 0; ln = 1; }
-  out[3] = nx / ln; out[4] = ny / ln; out[5] = nz / ln;
-}
-
-function bottleLabelTexture() {
-  var LW = 1024, LH = 512;
+/* Бумага: три поля на дуге 300° — u = 0.2 (перед), 0.5 (наружная сторона),
+   0.8 (зад). Полотно одно на обе доли: дуги закручены зеркально, и у левой
+   эти поля просто идут в обратном порядке — «ВОДКА» читается спереди везде. */
+function vodkaLabelTexture() {
+  var LW = 1536, LH = 320;
   var c = document.createElement('canvas'); c.width = LW; c.height = LH;
   var g = c.getContext('2d');
-  g.fillStyle = '#f2ece0'; g.fillRect(0, 0, LW, LH);
-  /* красные полосы сверху и снизу — «советская» этикетка */
-  g.fillStyle = '#b0242c';
-  g.fillRect(0, 0, LW, 74); g.fillRect(0, LH - 74, LW, 74);
-  g.fillStyle = '#f2ece0';
-  g.fillRect(0, 84, LW, 10); g.fillRect(0, LH - 94, LW, 10);
-  /* рамка и надпись: крупно, чтобы читалась через стекло на общем плане */
-  g.strokeStyle = '#8c242c'; g.lineWidth = 6;
-  g.strokeRect(60, 120, LW - 120, LH - 240);
-  g.fillStyle = '#8c242c';
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = 'bold 150px Georgia, serif';
-  g.fillText('ВОДКА', LW * 0.5, LH * 0.42);
-  g.font = 'bold 62px Georgia, serif';
-  g.fillText('МОСКВА', LW * 0.5, LH * 0.62);
-  g.font = '44px Georgia, serif';
-  g.fillText('0,5 л', LW * 0.5, LH * 0.76);
-  /* звезда в углу — тот же мотив, что на ушанке */
-  g.fillStyle = '#b0242c';
-  for (var s2 = 0; s2 < 2; s2++) {
-    var cx = s2 ? LW - 130 : 130, cy = LH * 0.5;
-    g.beginPath();
-    for (var k = 0; k < 10; k++) {
-      var ang = -Math.PI / 2 + k * Math.PI / 5;
-      var rr = (k % 2) ? 16 : 42;
-      var px = cx + Math.cos(ang) * rr, py = cy + Math.sin(ang) * rr;
-      if (k === 0) g.moveTo(px, py); else g.lineTo(px, py);
+  g.fillStyle = '#efe7d4'; g.fillRect(0, 0, LW, LH);
+  /* бумага не должна быть plastic: по всему полотну зерно и пару разводов */
+  for (var i = 0; i < 5200; i++) {
+    var x = hash1(i * 1.7) * LW, y = hash1(i * 2.9) * LH, t = hash1(i * 3.7);
+    g.fillStyle = 'rgba(' + Math.round(206 + t * 44) + ',' + Math.round(196 + t * 40) +
+                  ',' + Math.round(172 + t * 38) + ',' + (0.10 + t * 0.18).toFixed(2) + ')';
+    g.fillRect(x, y, 1 + t * 3, 1 + t * 2);
+  }
+  function panel(cx) {
+    var w = 330, h = 246, x0 = cx - w / 2, y0 = (LH - h) / 2;
+    g.fillStyle = '#f7f2e6'; g.fillRect(x0, y0, w, h);
+    g.strokeStyle = '#8c242c'; g.lineWidth = 5;
+    g.strokeRect(x0 + 10, y0 + 10, w - 20, h - 20);
+    g.fillStyle = '#b0242c';
+    g.fillRect(x0 + 10, y0 + 22, w - 20, 16);
+    g.fillRect(x0 + 10, y0 + h - 38, w - 20, 16);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#7d1f26';
+    g.font = 'bold 96px Georgia, serif';
+    g.fillText('ВОДКА', cx, y0 + 100);
+    g.font = 'bold 40px Georgia, serif';
+    g.fillText('МОСКВА', cx, y0 + 156);
+    g.font = '30px Georgia, serif';
+    g.fillStyle = '#5a4a38';
+    g.fillText('0,5 л  \u00b7  40%', cx, y0 + 198);
+  }
+  panel(LW * 0.2); panel(LW * 0.5); panel(LW * 0.8);
+  var tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.ClampToEdgeWrapping;      // дуга, повтора нет
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/* Угол дуги пояса: у левой доли старт +120°, у правой −60° (зеркально), так
+   что разрыв всегда смотрит на другую долю, а «ВОДКА» читается спереди. */
+function labStart(i) { return i === 1 ? -Math.PI / 3 : Math.PI * 2 / 3; }
+
+/* Профиль пояса — ЗАМЕР с базовой кожи, а не формула эллипса. Эллипс
+   (rx, ry, rz) только называет долю: её настоящее сечение вокруг LOBE_C
+   шире номинала на 10–30 %, и пояс по формуле то отставал от кожи на 0.20, то
+   оказывался ВНУТРИ неё на верхнем крае (307 вершин торчали наружу). Здесь по
+   слоям высоты ищем самый большой эллиптический радиус вершин своей доли
+   (вес > 0.35) в пределах дуги, ряды сглаживаем — край не должен быть ступенькой. */
+function labLut(i) {
+  if (LAB_LUT[i]) return LAB_LUT[i];
+  if (!wobBase || !wobWL) return null;         // пояс строят после buildSac()
+  var e = FORM.lobes[i], c = LOBE_C[i], W = i ? wobWR : wobWL, P = wobBase;
+  var th0 = labStart(i) * 57.29578, hy = LAB_H * 0.5, mx = [], h, k;
+  for (h = 0; h < LAB_NB; h++) mx[h] = 0;
+  for (k = 0, h = W.length; k < h; k++) {
+    if (W[k] <= 0.35) continue;
+    var dy = P[k * 3 + 1] - (c.y + LAB_UP);
+    if (dy < -hy || dy > hy) continue;
+    var dx = P[k * 3] - c.x, dz = P[k * 3 + 2] - c.z;
+    var u = (Math.atan2(dx, dz) * 57.29578 - th0) % 360;
+    if (u < 0) u += 360;
+    if (u > 312) continue;                     // 300° дуги + запас на края
+    var rr = Math.sqrt((dx * dx) / (e.rx * e.rx) + (dz * dz) / (e.rz * e.rz));
+    var t = (dy + hy) / LAB_H * (LAB_NB - 1), k0 = t >= LAB_NB ? LAB_NB - 1 : t | 0;
+    mx[k0] = Math.max(mx[k0], rr);
+  }
+  /* верхний/нижний слои иногда пустые (у полюса вершин нет): пустой слой
+     берём у соседа, иначе сглаживание утянет соседний ряд внутрь кожи */
+  for (h = 0; h < LAB_NB; h++) {
+    if (mx[h] <= 0) mx[h] = Math.max(mx[h - 1] || 0, mx[h + 1] || 0);
+  }
+  for (h = 0; h < LAB_NB; h++) {
+    var a = mx[h > 0 ? h - 1 : 0], b = mx[h], c2 = mx[h < LAB_NB - 1 ? h + 1 : h];
+    mx[h] = 0.25 * a + 0.5 * b + 0.25 * c2;
+  }
+  for (h = 0; h < LAB_NB; h++) if (mx[h] < 0.6) mx[h] = 0.6;   // пустой слой
+  LAB_LUT[i] = mx;
+  return mx;
+}
+
+/* Пояс вокруг доли: цилиндр без крышек, дуга LAB_ARC, радиус по высоте —
+   замерный профиль доли (labLut) с запасом LAB_K. Ровный цилиндр висел бы над
+   кожей юбкой, а слишком узкий прорезал бы её на широком поясе доли. */
+function labelGeo(i) {
+  var geo = new THREE.CylinderGeometry(1, 1, 1, 72, LAB_NB - 1, true, labStart(i), LAB_ARC);
+  var pos = geo.attributes.position, lut = labLut(i), k, hy = LAB_H * 0.5;
+  for (k = 0; k < pos.count; k++) {
+    var y = pos.getY(k) * LAB_H;                          // реальный край пояса
+    var f = 0.9 * LAB_K;
+    if (lut) {
+      var t = (y + hy) / LAB_H * (LAB_NB - 1), k0 = t | 0, k1 = k0 + 1 < LAB_NB ? k0 + 1 : k0;
+      f = LAB_K * (lut[k0] + (lut[k1] - lut[k0]) * (t - k0));
     }
-    g.closePath(); g.fill();
+    pos.setX(k, pos.getX(k) * f);
+    pos.setZ(k, pos.getZ(k) * f);
   }
-  return new THREE.CanvasTexture(c);
+  geo.computeVertexNormals();
+  return geo;
 }
 
-function bottleEnv() {
-  /* окружение берём то же, что у бриллианта «Ювелира»: PMREM с
-    процедурной карты (GEM_ENV) — стекло обязано ловить те же блики */
-  if (BOTTLE_ENV) return BOTTLE_ENV;
-  var src = (typeof GEM_ENV !== 'undefined' && GEM_ENV) ? GEM_ENV : null;
-  if (!src) return null;
-  var env = src;
-  try {
-    var pm = new THREE.PMREMGenerator(renderer);
-    pm.compileEquirectangularShader();
-    env = pm.fromEquirectangular(src).texture;
-    pm.dispose();
-  } catch (e) {
-    if (window.console) console.log('vodka: PMREM недоступен, беру equirect напрямую');
-  }
-  BOTTLE_ENV = env;
-  return env;
-}
-
-function buildBottles() {
-  var pts = [], i;
-  for (i = 0; i < BOTTLE_PROF.length; i++) {
-    pts.push(new THREE.Vector2(BOTTLE_PROF[i][0], BOTTLE_PROF[i][1]));
-  }
-  var lq = [];
-  for (i = 0; i < BOTTLE_LIQ.length; i++) {
-    lq.push(new THREE.Vector2(BOTTLE_LIQ[i][0], BOTTLE_LIQ[i][1]));
-  }
-  var env = bottleEnv();
-  var lblTex = bottleLabelTexture();     // текстура этикетки — одна на обе бутылки
-  bottles = new THREE.Group();
-  bottlePair = [];
-  for (var b = 0; b < 2; b++) {
-    var one = new THREE.Group();
-    /* спирт: закрытое тело до уровня розлива. Уровень (y ≈ +0.12) — ровно
-       та линия, которая и делает «водку видно» сквозь стекло */
-    var liq = new THREE.Mesh(new THREE.LatheGeometry(lq, 44),
-      new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color(0.80, 0.88, 0.92), roughness: 0.06, metalness: 0.0,
-        envMap: env, envMapIntensity: 1.10,
-        transparent: true, opacity: 0.86, depthWrite: false
-      }));
-    liq.renderOrder = 5;
-    one.add(liq);
-    /* стекло: полупрозрачное, strong clearcoat, отражение окружения */
-    var glass = new THREE.Mesh(new THREE.LatheGeometry(pts, 44),
-      new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color(0.86, 0.93, 0.92), roughness: 0.05, metalness: 0.0,
-        envMap: env, envMapIntensity: 2.20, clearcoat: 1.0, clearcoatRoughness: 0.04,
-        transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide
-      }));
-    glass.renderOrder = 6;
-    one.add(glass);
-    /* этикетка на лицевой дуге бутылки */
-    var lbl = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.2455, 0.2455, 0.300, 36, 1, true, -1.05, 2.10),
-      new THREE.MeshStandardMaterial({
-        color: 0xffffff, roughness: 0.72, metalness: 0.0, side: THREE.DoubleSide,
-        map: lblTex
-      }));
-    lbl.position.y = -0.230;
-    lbl.renderOrder = 7;
-    one.add(lbl);
-    /* пробка под фольгой */
-    var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.104, 0.110, 24),
-      new THREE.MeshStandardMaterial({ color: 0xb9bec6, roughness: 0.35, metalness: 0.65 }));
-    cap.position.y = 0.520;
-    one.add(cap);
-    one.position.set(LOBE_C[b].x, LOBE_C[b].y, LOBE_C[b].z);
-    /* видимость всей пары держит родитель bottles: невидимый Object3D в r128
-       вырезает из обхода всё поддерево, поэтому дочерние группы здесь ТРОГАТЬ
-       нельзя — иначе setBottleLook включает родителя, а бутылки так и не
-       появятся (проверка rus_bottles_visible ловит именно это) */
-    one.traverse(function (o) { if (o.isMesh) o.castShadow = !o.material.transparent; });
-    bottles.add(one);
-    bottlePair.push(one);
-  }
-  bottles.visible = false;
-  group.add(bottles);
-}
-
-/* Бутылка сидит НА доле: едет за её центром с теми же весами, что кожа
-   (wobApply) и корни волос (updateHair) — все трое зовут bottleFrames(),
-   поэтому стекло, кожа и её морф не отстают друг от друга при качании. */
-function setBottleLook(a, t) {
-  if (!bottles) return;
-  var on = a > 0.01;
-  if (bottles.visible !== on) bottles.visible = on;
-  if (!on) return;
-  bottleFrames(a);
+function buildVodkaLabels() {
+  LABEL_TEX = vodkaLabelTexture();
+  labelMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff, roughness: 0.74, metalness: 0.0,
+    map: LABEL_TEX, bumpMap: LABEL_TEX, bumpScale: 0.006,
+    side: THREE.DoubleSide, transparent: true
+  });
+  labelPair = new THREE.Group();
   for (var i = 0; i < 2; i++) {
-    var one = bottlePair[i], f = BOT_F[i];
-    one.position.set(f.x, f.y, f.z);
-    /* подышка стекла: морф кожи считает кадр БЕЗ неё, поэтому стекло
-       всегда чуть больше кожи (0.94) и никогда не расходится с ней */
-    one.scale.setScalar(Math.max(0.0001, f.s * (1 + 0.012 * Math.sin(t * 3.1 + i * 2.0) * a)));
-    /* Наклона нет: кожа доли морфится по THIS ЖЕ кадру, и любой поворот
-       стекла разъехался бы с морфом щелью по кромке. Живость бутылки —
-       подышка масштаба в bottleFrames плюс качание самой доли. */
-    one.rotation.set(0, 0, 0);
+    var e = FORM.lobes[i];
+    var m = new THREE.Mesh(labelGeo(i), labelMat);
+    m.position.set(e.cx, e.cy + LAB_UP, e.cz);
+    m.scale.set(e.rx, LAB_H, e.rz);
+    m.castShadow = true; m.receiveShadow = true;
+    m.name = 'label' + i;
+    labelPair.add(m);
+    labelMeshes[i] = m;
   }
+  labelPair.visible = false;
+  group.add(labelPair);
+}
+
+/* a: 0..1 — насколько этикетка надета. Пояс ведёт за живым центром доли,
+   масштаб — по множителям формы, те же, что у кожи. */
+function setVodkaLook(a) {
+  if (!labelPair) return;
+  var on = a > 0.01;
+  if (labelPair.visible !== on) labelPair.visible = on;
+  if (!on) return;
+  vodFrames();
+  labelMat.opacity = clamp(Math.pow(a, 0.65), 0, 1);
+  for (var i = 0; i < 2; i++) {
+    var m = labelMeshes[i], f = VOD_F[i], e = FORM.lobes[i];
+    m.position.set(f.x, f.y + LAB_UP, f.z);
+    m.scale.set(e.rx * f.gx, LAB_H, e.rz * f.gz);
+  }
+}
+
+/* ---------------- БАЛАЛАЙКА («Русский») ----------------
+   Дека — ОДНА Shape + Extrude со скруглёнными углами и розеткой-отверстием,
+   а не три коробки: от коробок инструмент выглядит поделкой из картона. */
+function woodTexture() {
+  var W = 512, H = 512;
+  var c = document.createElement('canvas'); c.width = W; c.height = H;
+  var g = c.getContext('2d');
+  g.fillStyle = '#8a5729'; g.fillRect(0, 0, W, H);
+  for (var i = 0; i < 300; i++) {
+    var y = hash1(i * 1.7) * H, t = hash1(i * 2.3);
+    g.strokeStyle = 'rgba(' + Math.round(96 + t * 110) + ',' + Math.round(58 + t * 78) +
+                    ',' + Math.round(24 + t * 50) + ',' + (0.10 + t * 0.22).toFixed(2) + ')';
+    g.lineWidth = 0.8 + hash1(i * 3.1) * 2.6;
+    g.beginPath();
+    for (var x = 0; x <= W; x += 16) {
+      var yy = y + Math.sin(x * 0.011 + i * 0.7) * 8 * (0.35 + t);
+      if (x === 0) g.moveTo(x, yy); else g.lineTo(x, yy);
+    }
+    g.stroke();
+  }
+  var tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function buildBalalaika() {
+  WOOD_TEX = woodTexture();
+  var wood = new THREE.MeshStandardMaterial({
+    color: 0xffffff, map: WOOD_TEX, bumpMap: WOOD_TEX, bumpScale: 0.008,
+    roughness: 0.36, metalness: 0.04
+  });
+  var dark = new THREE.MeshStandardMaterial({ color: 0x2c1b0e, roughness: 0.72 });
+  var metal = new THREE.MeshStandardMaterial({ color: 0xcfd3da, roughness: 0.26, metalness: 0.85 });
+  balalaika = new THREE.Group();
+
+  function mx(p, q, k) { return new THREE.Vector2(p.x + (q.x - p.x) * k, p.y + (q.y - p.y) * k); }
+  var V0 = new THREE.Vector2(0, 0.70), V1 = new THREE.Vector2(-0.60, -0.50),
+      V2 = new THREE.Vector2(0.60, -0.50);
+  var sh = new THREE.Shape();
+  sh.moveTo(mx(V0, V1, 0.18).x, mx(V0, V1, 0.18).y);
+  sh.lineTo(mx(V0, V1, 0.82).x, mx(V0, V1, 0.82).y);
+  sh.quadraticCurveTo(V1.x, V1.y, mx(V1, V2, 0.18).x, mx(V1, V2, 0.18).y);
+  sh.lineTo(mx(V1, V2, 0.82).x, mx(V1, V2, 0.82).y);
+  sh.quadraticCurveTo(V2.x, V2.y, mx(V2, V0, 0.18).x, mx(V2, V0, 0.18).y);
+  sh.lineTo(mx(V2, V0, 0.82).x, mx(V2, V0, 0.82).y);
+  sh.quadraticCurveTo(V0.x, V0.y, mx(V0, V1, 0.18).x, mx(V0, V1, 0.18).y);
+  /* розетка сквозная: без тёмного дна за ней было бы видно фон сцены */
+  sh.holes.push(new THREE.Path().absarc(0, 0.06, 0.150, 0, 6.283185, true));
+  var body = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, {
+    depth: 0.075, bevelEnabled: true, bevelThickness: 0.018,
+    bevelSize: 0.022, bevelSegments: 3, curveSegments: 16
+  }), wood);
+  body.position.z = -0.0375;
+  balalaika.add(body);
+  var inner = new THREE.Mesh(new THREE.CircleGeometry(0.150, 28), dark);
+  inner.position.set(0, 0.06, -0.030);
+  balalaika.add(inner);
+  /* гриф, накладка и лады */
+  var neck = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.98, 0.050), wood);
+  neck.position.set(0, 1.17, 0.028);
+  balalaika.add(neck);
+  var board = new THREE.Mesh(new THREE.BoxGeometry(0.116, 0.96, 0.014), dark);
+  board.position.set(0, 1.17, 0.058);
+  balalaika.add(board);
+  for (var fr = 0; fr < 5; fr++) {
+    var fret = new THREE.Mesh(new THREE.BoxGeometry(0.116, 0.012, 0.007), metal);
+    fret.position.set(0, 0.86 + fr * 0.19, 0.068);
+    balalaika.add(fret);
+  }
+  /* головка и три колка */
+  var head = new THREE.Mesh(new THREE.BoxGeometry(0.128, 0.26, 0.044), wood);
+  head.position.set(0, 1.79, 0.022);
+  balalaika.add(head);
+  for (var pg = 0; pg < 3; pg++) {
+    var peg = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.016, 0.150, 12), dark);
+    peg.rotation.z = Math.PI / 2;
+    peg.position.set(pg === 1 ? -0.10 : 0.10, 1.71 + pg * 0.075, 0.022);
+    balalaika.add(peg);
+  }
+  /* струны: от подставки на деке до колков; три — как у настоящей балалайки */
+  for (var st = 0; st < 3; st++) {
+    var str = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 1.90, 6), metal);
+    str.position.set((st - 1) * 0.032, 0.80, 0.075);
+    balalaika.add(str);
+  }
+  var bridge = new THREE.Mesh(new THREE.BoxGeometry(0.170, 0.035, 0.020), dark);
+  bridge.position.set(0, -0.14, 0.048);
+  balalaika.add(bridge);
+  var tail = new THREE.Mesh(new THREE.BoxGeometry(0.140, 0.170, 0.020), dark);
+  tail.position.set(0, -0.34, 0.046);
+  balalaika.add(tail);
+
+  balalaika.position.set(BAL_X, BAL_Y, BAL_Z);
+  balalaika.rotation.set(BAL_RX, BAL_RY, BAL_RZ);
+  balalaika.scale.setScalar(0.0001);
+  balalaika.visible = false;
+  balalaika.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+  group.add(balalaika);
+}
+
+/* Дека идёт за мешком теми же весами, что одежда (0.55 — инструмент держат,
+   он не привязан к коже); лёгкий перебор струн — кивок по времени события. */
+function setBalalaikaLook(a, t) {
+  if (!balalaika) return;
+  var on = a > 0.01;
+  if (balalaika.visible !== on) balalaika.visible = on;
+  if (!on) return;
+  var s = a < 0.70 ? 1.10 * smoothstep(0, 0.70, a) : lerp(1.10, 1, smoothstep(0.70, 1, a));
+  balalaika.scale.setScalar(Math.max(0.0001, BAL_SC * s));
+  var bd = WOB.body;
+  balalaika.position.set(
+    BAL_X + 0.55 * (bd.x + WOB.trX + WOB.qX),
+    BAL_Y + 0.55 * (bd.y + WOB.trY + WOB.qY),
+    BAL_Z + 0.55 * (bd.z + WOB.trZ + WOB.qZ));
+  balalaika.rotation.set(BAL_RX + 0.04 * Math.sin(t * 2.4) * a, BAL_RY,
+                         BAL_RZ + 0.05 * Math.sin(t * 3.1) * a);
 }
