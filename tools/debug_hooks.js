@@ -34,6 +34,15 @@
     sombrKids: function () { return sombrero ? sombrero.children.length : 0; },
     maracaFx: setMaracaLook, maracaObj: function () { return maracaMesh; },
     maracaFlags: function () { return (maracaMat && maracaMat.userData.shaderFlags) || null; },
+    /* костюм трёх новых событий (js2f) + форма, на которой он держится */
+    ushFx: setUshankaLook, ushObj: function () { return ushanka; },
+    bandFx: setBandanaLook, bandObj: function () { return bandana; },
+    coneFx: setConeLook, coneObj: function () { return coneHat; },
+    botFx: setBottleLook, botObj: function () { return bottles; },
+    botKids: function () { return bottles ? bottles.children.length : 0; },
+    kids: function (o) { return o && o.children ? o.children.length : 0; },
+    shp: function () { var q = shapeCalc(); return [q.on ? 1 : 0, q.gx, q.gy, q.gz, q.piv, q.lobe]; },
+    shapeC: { grow: GROW, shrink: SHRINK, sink: BOTTLE_SINK },
     paintGeo: function () { return sacGeo.attributes.aPaint ? [sacGeo.attributes.aPaint.count, sacGeo.attributes.aPaintM.count] : null; },
     denimTex: function () { return DENIM_MAP; },
     hairVis: function () { var v = 0; for (var i = 0; i < hairMeshes.length; i++) if (hairMeshes[i].mesh.visible) v++; return v; },
@@ -43,7 +52,7 @@
     eggs: { tap: function (x, y) { registerTap(x, y); }, superItch: triggerSuperItch,
       sleep: triggerSleep, wake: wakeUp, over: triggerOverheat, eggsUpd: updateEggs,
       word: function (s) { feedKeyBuffer(s); } },
-    clips: function () { var o = {}, nm = ["igor", "mex", "jew"], i, n, c;
+    clips: function () { var o = {}, nm = ["igor", "mex", "jew", "rus", "neg", "chn"], i, n, c;
       for (i = 0; i < nm.length; i++) {
         n = nm[i]; c = AU.clip[n];
         o[n] = c ? +c.duration.toFixed(2) : -1;
@@ -56,13 +65,22 @@
       o.ctx = AU.ctx ? AU.ctx.state : "none";
       o.head = CLIP_B64.mex ? CLIP_B64.mex.slice(0, 12) : (CLIP_URL.mex || ""); return o; },
     b64s: function (n) { return CLIP_B64[n] || ""; },
-    clipUrls: function () { var nm = ["igor", "mex", "jew"], o = [];
+    clipUrls: function () { var nm = ["igor", "mex", "jew", "rus", "neg", "chn"], o = [];
       for (var i = 0; i < nm.length; i++) o.push(CLIP_URL[nm[i]] || ""); return o; },
     clipSrc: function (n) { return clipSrc(n); },
-    loadClips: function () { audioInit(); clipLoad("igor"); clipLoad("mex"); clipLoad("jew"); },
+    loadClips: function () { audioInit(); clipLoad("igor"); clipLoad("mex"); clipLoad("jew");
+      clipLoad("rus"); clipLoad("neg"); clipLoad("chn"); },
+    voice: function (n, on) { if (on) voicePlay(n, 0.9); else voiceStop(n); },
+    voiceOn: function () { var o = []; for (var n in AU.voice) if (AU.voice[n]) o.push(n); return o; },
     music: function (on) { if (on) mariachiStart(); else mariachiStop(); },
     snore: function (on) { if (on) snoreStart(); else snoreStop(); },
     dirty: function () { colorDirty = true; },
+    /* перекрасить кожу СЕЙЧАС: в игре это делает цикл animate, а инжекту
+       нужно сравнить вершинные цвета сразу после смены события */
+    skin: function () { updateSacColor(); },
+    skinAvg: function () { var c = sacGeo.attributes.color, n = c.count, r = 0, g2 = 0, b = 0;
+      for (var i = 0; i < n; i++) { r += c.getX(i); g2 += c.getY(i); b += c.getZ(i); }
+      return [r / n, g2 / n, b / n]; },
     /* ---------- имя игрока, помощь, таблица лидеров (js6_meta) ---------- */
     cfg: function () { return CFG; },
     cfgSet: function (path, v) { var ps = String(path).split('.'), o = CFG, i;

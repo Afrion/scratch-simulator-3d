@@ -7,7 +7,7 @@
 
 ```
 js1_core.js, js2a_form.js, js2b_phys.js, js2c_sac_gold.js, js2d_cover.js,
-js2e_sombrero.js, js3_scene.js, js4_game.js, js5_loop.js, js6_meta.js
+js2e_sombrero.js, js2f_costume.js, js3_scene.js, js4_game.js, js5_loop.js, js6_meta.js
 ```
 
 Порядок задан массивом `files` в `tools/build.js` и менять его нельзя: все файлы
@@ -17,7 +17,11 @@ js2e_sombrero.js, js3_scene.js, js4_game.js, js5_loop.js, js6_meta.js
 отдельным файлам легитимно падает, валидация только через сборку и `tools/check.js`.
 
 `js2a..js2e` — разрезанный прежний `js2_body.js` (самого файла в репозитории уже нет):
-границы строго по старым баннерам секций, порядок = порядок в файле.
+границы строго по старым баннерам секций, порядок = порядок в файле. `js2f_costume.js`
+вставлен ПОСЛЕ `js2e` и к старому разрезу отношения не имеет: это одежда событий
+(ушанка, бандана, конусная шляпа, бутылки-водка). Настоящий порядок задаёт не склейка, а
+вызовы внутри `buildScene()`: `buildBottles()` обязан идти после `buildGem()`, потому что
+берёт окружение `GEM_ENV` (PMREM) для стекла.
 
 Новые глобалы вводить аккуратно: после склейки они окажутся в одной области видимости, и
 коллизия видна только после сборки.
@@ -31,8 +35,8 @@ node tools/build.js --debug    # → dist/debug.html: window.__DBG, window.__GS
 ```
 
 Сборщик печатает **ЧИСЛО СИМВОЛОВ**, а не байт: кириллица в комментариях в UTF-8 идёт
-по 2 байта. Ориентиры: `dist/index.html` ≈ 283 К символов (≈ 343 КиБ на диске),
-`dist/debug.html` ≈ 290 К символов (≈ 350 КиБ).
+по 2 байта. Ориентиры: `dist/index.html` ≈ 319 К символов (≈ 386 КиБ на диске),
+`dist/debug.html` ≈ 327 К символов (≈ 395 КиБ).
 
 Сборка детерминированна: `src/js/js1_core..js6_meta` + `src/shell_head.html` +
 `src/hud.css` дают байт-в-байт тот же `dist/index.html` — при чисто LF рабочем дереве
@@ -74,20 +78,24 @@ node tools/build.js --debug    # → dist/debug.html: window.__DBG, window.__GS
 
 ## Голоса: файлы или base64
 
-Список файлов берётся из `build.audio` в конфиге (`[{key:'IGOR', file:'igor-8.m4a'}, …]`).
+Список файлов берётся из `build.audio` в конфиге (`[{key:'IGOR', file:'igor.m4a'}, …]`;
+сейчас шесть дорожек — `IGOR`, `MEX`, `JEW`, `RUS` (`moskau.m4a`), `NEG` (`rap.m4a`),
+`CHN` (`chinese.m4a`), всего 1,71 МБ).
 
 - По умолчанию (`build.audioInline: false`, `build.audioDir: "media"`) сборщик
   **копирует** файл в `dist/media/<имя>` и тут же сверяет копию побайтово (расхождение
   роняет сборку), а токены `__AUDIO_URL_IGOR__` / `__AUDIO_URL_MEX__` /
-  `__AUDIO_URL_JEW__` получают относительный путь `media/<имя>`.
+  `__AUDIO_URL_JEW__` / `__AUDIO_URL_RUS__` / `__AUDIO_URL_NEG__` / `__AUDIO_URL_CHN__`
+  получают относительный путь `media/<имя>`.
 - При `build.audioInline: true` файлы уходят в base64 в токены `__AUDIO_IGOR__` /
-  `__AUDIO_MEX__` / `__AUDIO_JEW__` (`CLIP_B64` в `js1_core.js`) — страница живёт одна,
-  но весит ≈1.0 МБ: base64 трёх m4a — это 717 080 знаков плюс 283 602 обычных.
+  `__AUDIO_MEX__` / `__AUDIO_JEW__` / `__AUDIO_RUS__` / `__AUDIO_NEG__` / `__AUDIO_CHN__`
+  (`CLIP_B64` в `js1_core.js`) — страница живёт одна, но весит ≈2.6 МБ: base64 шести m4a
+  — это ещё 2 279 952 знаков к ≈319 К обычных.
 - Игра сначала смотрит в `CLIP_B64`, нет — качает `CLIP_URL` через `fetch` с
   `credentials: 'same-origin'`. Нет файла — пустой токен и предупреждение в логе; звук
   молчит, игра не падает. Чужих доменов для звука быть не должно: на Pages `media/`
   рядом со страницей, потому CORS не мешает.
-- Логи сборки печатают `audio=files:media/IGOR=media/igor-8.m4a(18322B) …`; `ci.yml` и
+- Логи сборки печатают `audio=files:media/IGOR=media/igor.m4a(18322B) …`; `ci.yml` и
   `release.yml` сверяют `cmp audio/<файл> dist/media/<файл>`.
 
 Синтез и проверка звука чесания — `docs/agents/audio.md`.

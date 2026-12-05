@@ -1,5 +1,6 @@
 /* Харнесс золотого яичка и холода: запускает игру, включает нужное событие
-   и ставит камеру. Режим — __MODE__ (gold | ice | none), камера — __POS__.
+   и ставит камеру. Режим — __MODE__ (gold | gold0 | ice | igor | mex | jew |
+   quake | rus | neg | chn | none), камера — __POS__.
    Отчёт пишется в конце виртуального времени (12 с), чтобы видеть
    установившееся состояние события, а не переходный момент. */
 (function () {
@@ -49,6 +50,28 @@
       /* «Мексиканец»: сомбреро на «шее» + пружинящий шаг */
       g.eventName = 'mex'; g.eventMult = 50; g.eventEnd = g.playTime + 60;
       g.sombrero = 1; g.salsa = 1; d.sombr(1, 0.3);
+    } else if (mode === 'rus') {
+      /* «Русский»: доли просели ВНУТРЬ бутылок (BOTTLE_SINK), сверху ушанка.
+         Волосы под стеклом прячет игровой цикл; в headless он почти не
+         крутится — прогоняем один шаг волос явно (тот же вызов). */
+      g.eventName = 'rus'; g.eventMult = 50; g.eventEnd = g.playTime + 60;
+      g.vodka = 1; g.ushanka = 1;
+      if (d.ushFx) d.ushFx(1, 0.3);
+      if (d.botFx) d.botFx(1, 0.3);
+      if (d.updateHair) d.updateHair(0);
+    } else if (mode === 'neg') {
+      /* «нИгорь»: кожа тёмно-коричневая, мешок сильно вырос (рост вокруг
+         GROW.piv, поэтому низ не уходит за пол), сверху бандана */
+      g.eventName = 'neg'; g.eventMult = 50; g.eventEnd = g.playTime + 60;
+      g.bandana = 1; g.negSkin = 1; g.negGrow = 1;
+      if (d.bandFx) d.bandFx(1, 0.3);
+      if (d.skin) d.skin();
+    } else if (mode === 'chn') {
+      /* «Китаец»: доли сильно сжались к своим центрам, сверху соломенная
+         конусная шляпа (она своего размера — не уменьшается вместе с ними) */
+      g.eventName = 'chn'; g.eventMult = 50; g.eventEnd = g.playTime + 60;
+      g.coneHat = 1; g.chnShrink = 1;
+      if (d.coneFx) d.coneFx(1, 0.3);
     } else if (mode === 'quake') {
       g.eventName = 'quake'; g.eventMult = 10; g.eventEnd = g.playTime + 60;
       g.quake = 1;
@@ -86,6 +109,13 @@
         }
       }
       d.apply();
+      /* костюм новых событий едет ЗА кожей: после промотки физики его надо
+         переставить (в игре это делает цикл animate каждый кадр) */
+      if (d.ushFx) d.ushFx(g.ushanka || 0, 0.3);
+      if (d.botFx) d.botFx(g.vodka || 0, 0.3);
+      if (d.bandFx) d.bandFx(g.bandana || 0, 0.3);
+      if (d.coneFx) d.coneFx(g.coneHat || 0, 0.3);
+      if (d.skin) d.skin();
     }
     if (mode === 'ice' && d.mistSpawn) {
       for (var q2 = 0; q2 < 200; q2++) d.mistSpawn(1, 1 / 60);
@@ -146,6 +176,13 @@
         ' gemU=' + (d.gemU ? d.gemU.uFlare.value.toFixed(2) : '-') +
         ' gemSh=' + JSON.stringify(d.gemFlags ? d.gemFlags() : null) +
         ' hairVis=' + (d.hairVis ? d.hairVis() : -1) +
+        ' rus=' + (g.vodka || 0).toFixed(2) + '/' + (g.ushanka || 0).toFixed(2) +
+        ' ushVis=' + (d.ushObj && d.ushObj() ? (d.ushObj().visible ? 1 : 0) : -1) +
+        ' botVis=' + (d.botObj && d.botObj() ? (d.botObj().visible ? 1 : 0) : -1) +
+        ' neg=' + (g.negSkin || 0).toFixed(2) + '/' + (g.negGrow || 0).toFixed(2) +
+        ' bandVis=' + (d.bandObj && d.bandObj() ? (d.bandObj().visible ? 1 : 0) : -1) +
+        ' chn=' + (g.coneHat || 0).toFixed(2) + '/' + (g.chnShrink || 0).toFixed(2) +
+        ' coneVis=' + (d.coneObj && d.coneObj() ? (d.coneObj().visible ? 1 : 0) : -1) +
         ' errs=' + (errs.length ? errs.join(' | ').slice(0, 420) : 'none');
       document.title = msg;
       var pre = document.createElement('pre');

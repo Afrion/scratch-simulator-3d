@@ -27,16 +27,17 @@ jobs:
         with:
           node-version: '20'
 
-      # Логика проверяется без браузера и без сборки: 78 проверок за ~0.2 с вместо
+      # Логика проверяется без браузера и без сборки: 81 проверка за ~0.2 с вместо
       # ~200 с headless-прогонов, поэтому шаг стоит ПЕРЕД Chrome — сломанное правило
-      # видно сразу. Числа фиксированные (как ok=127/127 в прогонах ниже): шаблон вида
+      # видно сразу. Числа фиксированные (как ok=180/180 в прогонах ниже): шаблон вида
       # tests=([0-9]+)/\1 принял бы и tests=0/0, то есть CI был бы зелёным, если бы
       # файл тестов вообще не загрузился. Добавили или убрали проверку — синхронно
-      # правьте это число, сводку в tools/test.js и строку «8 файлов, 78 проверок»
-      # в AGENTS.md. known-bug=0 держит планку и по живым багам: xfail, заявленный в
-      # EXPECTED_XFAILS, красит шаг, пока баг не починен (эквивалентно --strict).
+      # правьте это число, сводку в tools/test.js и строку «8 файлов, 81 проверка»
+      # в docs/agents/checks.md. known-bug=0 держит планку и по живым багам:
+      # xfail, заявленный в EXPECTED_XFAILS, красит шаг, пока баг не починен
+      # (эквивалентно --strict).
       - name: Unit — логика без браузера
-        run: node tools/test.js --expect="failed=0 known-bug=0 tests=78"
+        run: node tools/test.js --expect="failed=0 known-bug=0 tests=81"
 
       - name: Chrome
         run: |
@@ -105,23 +106,23 @@ jobs:
         run: node tools/check.js dist/debug.html jewel_inject.js --budget=30000 --expect="ok=13/13"
 
       - name: Checks — события, шансы, достижения
-        run: node tools/check.js dist/debug.html events_inject.js --budget=120000 --expect="ok=127/127 bad=none"
+        run: node tools/check.js dist/debug.html events_inject.js --budget=120000 --expect="ok=180/180 bad=none"
 
       - name: Checks — весь интерактив
-        run: node tools/check.js dist/debug.html interactive_inject.js --budget=120000 --expect="ok=8[01]/81 bad=none"
+        run: node tools/check.js dist/debug.html interactive_inject.js --budget=120000 --expect="ok=9[56]/96 bad=none"
 
-      # ok=127/127 фиксировано, а не обратным списком ok=([0-9]+)/\1: шаблон с \1
+      # ok=180/180 фиксировано, а не обратным списком ok=([0-9]+)/\1: шаблон с \1
       # принимает и пустой прогон ok=0/0, то есть CI был бы зелёным, если бы
       # проверка внутри инжекта вообще не дошла до своих проверок.
       - name: Checks — имя, ПОМОЩЬ, таблица лидеров
-        run: node tools/check.js dist/debug.html meta_inject.js --budget=60000 --expect="ok=127/127 bad=none"
+        run: node tools/check.js dist/debug.html meta_inject.js --budget=60000 --expect="ok=139/139 bad=none"
 
       # Звук теперь НЕ внутри html: файлы лежат в media/ и грузятся по
       # относительному пути. Прогон подаёт dist/ по http, поэтому fetch работает
       # ровно так же, как на Pages. ck= — контрольная сумма скачанных байт, её
       # в инжекте считают из реального ответа сервера.
       - name: Checks — звук рядом со страницей (загрузка и декодирование)
-        run: node tools/check.js dist/debug.html clips_inject.js --budget=1500000 --timeout=200000 --expect="ok=111.*st=ok/ok/ok.*ck=[0-9]"
+        run: node tools/check.js dist/debug.html clips_inject.js --budget=1500000 --timeout=200000 --expect="ok=111111.*st=ok/ok/ok/ok/ok/ok.*dok=6/6.*ck=[0-9]"
 
       - name: Артефакт
         uses: actions/upload-artifact@v4

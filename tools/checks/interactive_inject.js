@@ -172,10 +172,11 @@
           ok(g.phase === 'play' && $('pauseMenu').classList.contains('hidden'), 'resume');
         });
 
-        /* ---- 3: шесть событий; у каждого только баннер, правых тостов нет ---- */
+        /* ---- 3: девять событий; у каждого только баннер, правых тостов нет ---- */
         step('events', function () {
-          var plan = [['gold', 0.30, 15], ['ice', 0.60, -1], ['quake', 0.85, 10],
-                      ['igor', 0.12, 200], ['mex', 0.05, 50], ['jew', 0.995, 500]];
+          var plan = [['gold', 0.60, 15], ['ice', 0.75, -1], ['quake', 0.90, 10],
+                      ['igor', 0.42, 200], ['mex', 0.05, 50], ['jew', 0.995, 500],
+                      ['rus', 0.15, 50], ['neg', 0.25, 50], ['chn', 0.35, 50]];
           for (var ei = 0; ei < plan.length; ei++) {
             var key = plan[ei][0], rv = plan[ei][1], mm = plan[ei][2];
             d.evEnd(); scanToasts();
@@ -190,7 +191,7 @@
           }
           /* «тишины» больше нет: при любом случайном числе событие есть */
           ok(d.evKind(0) === 'mex' && d.evKind(0.999) === 'jew', 'no_quiet_event');
-          d.evEnd(); fireEvent('dur_gold', 0.30);
+          d.evEnd(); fireEvent('dur_gold', 0.60);
           ok(Math.round(g.eventEnd - g.playTime) === 10, 'dur_gold_10s',
             (g.eventEnd - g.playTime).toFixed(1));
           d.evEnd(); fireEvent('dur_mex', 0.05);
@@ -199,6 +200,17 @@
           d.evEnd(); fireEvent('dur_jew', 0.995);
           ok(Math.round(g.eventEnd - g.playTime) === 12, 'dur_jew_12s',
             (g.eventEnd - g.playTime).toFixed(1));
+          /* три «голосовых» события длятся ровно столько, сколько играет их
+             дорожка (секунды сверяются с реальным буфером в clips_inject.js) */
+          d.evEnd(); fireEvent('dur_rus', 0.15);
+          ok(Math.round(g.eventEnd - g.playTime) === 15, 'dur_rus_15s',
+            (g.eventEnd - g.playTime).toFixed(1));
+          d.evEnd(); fireEvent('dur_neg', 0.25);
+          ok(Math.round(g.eventEnd - g.playTime) === 15, 'dur_neg_15s',
+            (g.eventEnd - g.playTime).toFixed(1));
+          d.evEnd(); fireEvent('dur_chn', 0.35);
+          ok(Math.round(g.eventEnd - g.playTime) === 19, 'dur_chn_19s',
+            (g.eventEnd - g.playTime).toFixed(1));
           d.evEnd();
         });
 
@@ -206,7 +218,7 @@
         step('ice', function () {
           var bb0 = d.bb();
           d.evEnd();
-          fireEvent('ice2', 0.55);
+          fireEvent('ice2', 0.75);
           for (var i = 0; i < 200; i++) d.evUpd(0.016);
           ok(g.iceStand > 0.99 && g.cold > 0.99, 'cold_rise', 'ice=' + g.iceStand.toFixed(2) + ' cold=' + g.cold.toFixed(2));
           d.fxCold(g.cold); d.frost(g.cold); d.apply(); d.mistSpawn(g.cold, 1); d.mistUpd(0.016, g.cold);
@@ -224,7 +236,7 @@
         /* ---- 5: золотое яичко — очки только по золоту ---- */
         step('gold', function () {
           d.evEnd();
-          fireEvent('gold2', 0.30);
+          fireEvent('gold2', 0.60);
           for (var i = 0; i < 200; i++) d.evUpd(0.016);
           var gi = g.goldIndex;
           d.fxGold(g.goldAmount, gi); d.ui();

@@ -9,9 +9,12 @@
       "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"
     ],
     "audio": [
-      { "key": "IGOR", "file": "igor-8.m4a" },
+      { "key": "IGOR", "file": "igor.m4a" },
       { "key": "MEX", "file": "mexican.m4a" },
-      { "key": "JEW", "file": "sasha-you-are-a-jeweler.m4a" }
+      { "key": "JEW", "file": "jeweler.m4a" },
+      { "key": "RUS", "file": "moskau.m4a" },
+      { "key": "NEG", "file": "rap.m4a" },
+      { "key": "CHN", "file": "chinese.m4a" }
     ],
     "audioDir": "media",
     "audioInline": false

@@ -197,6 +197,10 @@ function restartGame() {
   S.goldScore = 0; S.eventsSurvived = 0; S.x5time = 0;
   S.denim = 0; S.sombrero = 0; S.salsa = 0; S.maraca = 0;
   S.gem = 0; S.gemFlare = 0; S.flareT = 0; S.flareHit = 0; S.iceBurn = 0;
+  /* костюм и форма новых событий: ушанка/бутылки, бандана/тёмная кожа/рост,
+     конусная шляпа/сдувание. Не снятые предметы пережили бы рестарт. */
+  S.ushanka = 0; S.vodka = 0; S.bandana = 0; S.negSkin = 0; S.negGrow = 0;
+  S.coneHat = 0; S.chnShrink = 0;
   S.tapHistory.length = 0; S.tapCool = 0;
   S.idleTime = 0; S.sleeping = false; S.keyBuf = '';
   S.overheat = 0; S.overheated = false;
@@ -205,6 +209,8 @@ function restartGame() {
   S.shake = 0; S.negFlash = 0; S.pointerT = nowS();
   setGoldLook(0, -1); setColdFx(0); setDenimFx(0); setSombreroLook(0, 0); setMaracaLook(0);
   setGemLook(0, 0);
+  setUshankaLook(0, 0); setBandanaLook(0, 0); setConeLook(0, 0); setBottleLook(0, 0);
+  voiceStopAll();          // длинная дорожка события не должна пережить рестарт
   applyHairFx(0, 0, -1, 0);
   group.rotation.z = 0;
   if (elOver) { elOver._v = -1; elOver.style.opacity = '0'; }
@@ -484,7 +490,10 @@ function animate() {
     setGoldLook(S.goldAmount, S.goldIndex);
     /* волосы красятся от обоих состояний сразу (холод — цвет материала,
        золото — по экземплярам); функция квантует перекрас сама */
-    applyHairFx(S.cold, S.goldAmount, S.goldIndex, clamp(S.denim + S.gem, 0, 1));
+    applyHairFx(S.cold, S.goldAmount, S.goldIndex,
+                /* под бутылками водки волос тоже не остаётся: стекло сидит
+                   на месте доли, и волоски торчали бы сквозь него */
+                clamp(S.denim + S.gem + S.vodka, 0, 1));
     /* джинса «Игоря»: своя карта и bump; материал обновляет одна функция,
        поэтому порядок вызова с setColdFx не важен */
     if (Math.abs(SKIN_FX.denim - S.denim) > 0.004) setDenimFx(S.denim);
@@ -548,6 +557,13 @@ function animate() {
     group.rotation.z = S.sideLeanNow + (S.salsa > 0.001 ? 0.05 * Math.sin(t * 3.5 + 1.2) * S.salsa : 0);
     setSombreroLook(S.sombrero, t);
     setMaracaLook(S.maraca);   // яички-маракасы проступают вслед за шляпой
+    /* Костюм трёх новых событий (js2f): ушанка, бандана, соломенная шляпа и
+       яички-бутылки. ВЫЗЫВАТЬ ПОСЛЕ wobApply: бутылка едет за центром доли,
+       а тот пересчитывает wobApply, иначе стекло отстаёт от качания. */
+    setUshankaLook(S.ushanka, t);
+    setBandanaLook(S.bandana, t);
+    setConeLook(S.coneHat, t);
+    setBottleLook(S.vodka, t);
 
     controls.autoRotate = (S.phase === 'play' || S.phase === 'start');
     /* спящая мошонка почти не крутится: 0.1 об/с вместо 0.85 — кадр

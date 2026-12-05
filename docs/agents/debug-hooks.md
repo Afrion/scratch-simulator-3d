@@ -50,6 +50,18 @@ js1..js6 напрямую. `window.__GS = S` — живое состояние �
 камня), `gemU` (живые униформы `uFlare`/`uTime`),
 `gemCut` — не функция, а массив значений `[GEM_LAT, GEM_LON, GEM_OFF]`.
 
+## Одежда событий и форма (ушанка, бандана, шляпа-конус, бутылки)
+
+`ushFx(a, t)` (= `setUshankaLook`), `ushObj()` (группа ушанки или null),
+`bandFx`/`bandObj` (= `setBandanaLook`/группа), `coneFx`/`coneObj` (= `setConeLook`/
+группа), `botFx`/`botObj` (= `setBottleLook`/группа бутылок), `botKids()` (детей у
+бутылок: 2, по одной на долю), `kids(obj)` (число мешей в группе — норма ≥ 6 для ушанки и
+банданы, ≥ 3 для конуса). `shp()` → `[on, gx, gy, gz, piv, lobe]` из живого `shapeCalc()`;
+`shapeC` — не функция, а константы `{grow: GROW, shrink: SHRINK, sink: BOTTLE_SINK}`.
+`skin()` вызывает `updateSacColor()` (пересчёт вершинных тонов кожи), `skinAvg()` →
+средний вершинный цвет `[r, g, b]` — по нему видно, что кожа «нИгоря» потемнела, а после
+события вернулась.
+
 ## Геймплей
 
 `scratch(x,y)` (= `scratchMove`), `score(base)` (= `addScore(base)`), `ach()`
@@ -64,10 +76,11 @@ js1..js6 напрямую. `window.__GS = S` — живое состояние �
 ## Звук
 
 `au` (AU), `pinkBuf`, `rubVoice`, `rubApply`, `rubStart`, `rubStop`, `rubFrame`,
-`clips()` → длительности `igor/mex/jew` (−1 = ещё нет) плюс `st` (`wait/fail/ok`), `len`
-(длина base64; при звуке файлами = 0), `src` (что реально выбрано), `url`, `err`, `head`,
-`ctx` (состояние AudioContext), `clipUrls()`, `clipSrc(n)`, `b64s(n)`,
-`loadClips()` (грузит все три клипа), `music(on)` (марьячи), `snore(on)` (храп).
+`clips()` → длительности `igor/mex/jew/rus/neg/chn` (−1 = ещё нет) плюс `st`
+(`wait/fail/ok`), `len` (длина base64; при звуке файлами = 0), `src` (что реально
+выбрано), `url`, `err`, `head`, `ctx` (состояние AudioContext), `clipUrls()`, `clipSrc(n)`,
+`b64s(n)`, `loadClips()` (грузит все шесть клипов), `music(on)` (марьячи),
+`snore(on)` (храп), `voice(n, on)` (`voicePlay(n, 0.9)` при `on=1`, `voiceStop(n)` при `on=0`), `voiceOn()` → массив имён играющих голосов (обычно пусто; `n` = `rus`/`neg`/`chn`).
 
 ## Мета, имя, рекорд
 

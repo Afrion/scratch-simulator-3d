@@ -345,6 +345,11 @@ function wobApply() {
   var coldK = S.cold;
   var ckx = 1 - COLD.kx * coldK, cky = 1 - COLD.ky * coldK, ckz = 1 - COLD.kz * coldK;
   var cwink = COLD.wrinkle * coldK;
+  /* форма событий этого кадра («нИгорь» растит мешок, «Китаец» сжимает
+     яички, «Русский» просаживает доли под бутылки) — та же формула, что
+     видит updateHair, поэтому кожа и волосины едут вместе */
+  var SH = shapeCalc(), evOn = SH.on;
+  var evGx = SH.gx, evGy = SH.gy, evGz = SH.gz, evPiv = SH.piv, evL = SH.lobe;
   for (var i = 0, k = 0; i < a.length; i += 3, k++) {
     var wl = wobWL[k], wr = wobWR[k], wn = wobWN[k], wb = wobWB[k];
     /* 1) ДЕФОРМАЦИЯ кожи: перенос за яичком (wl/wr), выпирание там, куда
@@ -405,6 +410,27 @@ function wobApply() {
         if (wd2 > 0) {
           var n3 = k * 3, NN = SACG.nrm;
           px -= NN[n3] * wd2; py -= NN[n3 + 1] * wd2; pz -= NN[n3 + 2] * wd2;
+        }
+      }
+    }
+    /* 6) ФОРМА СОБЫТИЯ. Общий множитель работает вокруг высоты evPiv
+         (середина мешка): при росте «нИгоря» низ опускается примерно на
+         0.7 юнита, но до пола (y = −4.6·CM) остаётся запас ~0.3 юнита даже
+         на качании — мешок не садится на то место, куда падает его тень.
+         Доли дополнительно тянутся к своим центрам LOBE_C своим весом
+         привязки (wl/wr), поэтому «Китаец» и «Русский» правят яички, а не
+         весь мешок. */
+    if (evOn) {
+      px *= evGx;
+      py = evPiv + (py - evPiv) * evGy;
+      pz *= evGz;
+      if (evL > 0.0005) {
+        var f0 = evL * wl, f1 = evL * wr;
+        if (f0 > 0.0002) {
+          px += (LOBE_C[0].x - px) * f0; py += (LOBE_C[0].y - py) * f0; pz += (LOBE_C[0].z - pz) * f0;
+        }
+        if (f1 > 0.0002) {
+          px += (LOBE_C[1].x - px) * f1; py += (LOBE_C[1].y - py) * f1; pz += (LOBE_C[1].z - pz) * f1;
         }
       }
     }

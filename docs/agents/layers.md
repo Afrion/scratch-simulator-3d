@@ -1,14 +1,20 @@
-# Слои ПОВЕРХ кожи: деним, сомбреро, маракасы, бриллиант
+# Слои ПОВЕРХ кожи: деним, сомбреро, маракасы, бриллиант, одежда событий
 
 Читать перед правкой `src/js/js2d_cover.js`, `src/js/js2e_sombrero.js`,
-`buildSac()` в `src/js/js2c_sac_gold.js`, а также `updateEvents` (`js4_game.js`) и
-`animate` (`js5_loop.js`), где эти слои лерпятся и вызываются.
+`src/js/js2f_costume.js`, `buildSac()` в `src/js/js2c_sac_gold.js`, а также
+`updateEvents` (`js4_game.js`) и `animate` (`js5_loop.js`), где эти слои лерпятся и
+вызываются.
 
 Поля состояния — в `S` (`js1_core.js`): `denim`, `sombrero`, `salsa`, `maraca`,
-`gem`, `gemFlare`, `flareT`, `flareHit`; лерп — в `updateEvents` (`js4_game.js`).
+`gem`, `gemFlare`, `flareT`, `flareHit`; одежда трёх новых событий — `ushanka`, `vodka`,
+`bandana`, `negSkin`, `negGrow`, `coneHat`, `chnShrink`; лерп — в `updateEvents`
+(`js4_game.js`), helper `evLerp(key, on, dt, kUp, kDown)` доезжает ровно до 0/1, чтобы
+после события costume-поля гарантированно обнулялись.
 Вызовы в `animate` (`js5_loop.js`) идут в таком порядке: сначала
-`setGemLook(S.gem, t)` (строка 492), и только в самом конце цикла —
-`setSombreroLook` и следом `setMaracaLook` (549–550).
+`setGemLook(S.gem, t)` (строка 501), и только в самом конце цикла —
+`setSombreroLook` и следом `setMaracaLook` (558–559), и уже ПОСЛЕ `wobApply()` (536) —
+`setUshankaLook`, `setBandanaLook`, `setConeLook`, `setBottleLook` (563–566): они ставят
+предмет по центру доли, а центр доли пересчитывает физика текущего кадра.
 
 ## Главное про атрибуты геометрии
 
@@ -26,8 +32,9 @@
   приглушён, поверх — float-клетки со сдвигом в ряд → диагональ 45°, лессировка индиго,
   потёртости, ворс; `repeat(13,10)`, `anisotropy` по максимуму рендерера, `bumpScale`
   ≈ 0.034): задиры в этих числах дают «вязаный свитер», а не джинсу.
-- Когда `denim + gem > 0.98` волосы ПОД тканью — `updateHair` прячет все 12 мешей
-  (`hairHidden`), а не красит их (правило волос — `docs/agents/scene-body.md`).
+- Когда `denim + gem + vodka > 0.98` волосы ПОД тканью/камнем/стеклом — `updateHair`
+  прячет все 12 мешей (`hairHidden`), а не красит их (правило волос —
+  `docs/agents/scene-body.md`).
 - Любая правка — со скриншотом `tools/ps1/shotgc.ps1 igor`.
 
 ## Сомбреро («Мексиканец», `js2e_sombrero.js`)
@@ -89,3 +96,39 @@
 `buildGold` / `updateGoldMask` / `setGoldLook` / `goldMaskAt(x, y, z, i)`; маски доли
 `goldL`/`goldR` — то же сырьё, из которого складывается плёнка `aGold`. Игровое правило
 начисления (порог `GOLD_TOUCH = 0.5`) — в `docs/agents/gameplay.md`.
+
+## Одежда трёх событий (`js2f_costume.js`)
+
+Три новых события надевают на мошонку предмет, и у каждого он свой меш на `group`
+(НЕ роспись по коже, в отличие от маракасов):
+
+- **Ушанка («Русский»)** — `furTexture` / `buildUshanka` / `setUshankaLook(a, t)`:
+  тулья + кант-тор + два уха + поднятый передний клапан + красная звезда,
+  `USH_Y = 0.88` (высота «шеечного» края). Детей ≥ 6 (`ushanka_parts`).
+- **Бандана («нИгорь»)** — `bandanaTexture` (чёрная с белым пейсли, как у 2Pac) /
+  `curvePlane(w, h, seg, bend)` / `buildBandana` / `setBandanaLook(a, t)`,
+  `BAND_Y = 0.70`. Высота и масштаб ЕДУТ ИЗ `shapeCalc()`: мешок при событии растёт, и
+  повязка обязана остаться на мошонке, а не повиснуть в воздухе.
+- **Конусная шляпа («Китаец»)** — `coneTexture` / `buildConeHat` / `setConeLook(a, t)`,
+  `CONE_Y = 0.80`; сам конус 0.92×0.42 + кант + макушка. Шляпа СВОЕГО размера: доли при
+  событии сдуваются, шляпа — нет (иначе она исчезнет вместе с ними).
+- **Бутылки («Русский»)** — профили `BOTTLE_PROF` / `BOTTLE_LIQ`, `bottleLabelTexture`
+  («ВОДКА / МОСКВА / 0,5 л»), `bottleEnv()` (PMREM с `GEM_ENV`), `buildBottles()`,
+  `setBottleLook(a, t)`. На КАЖДУЮ долю: спирт (`transparent`, opacity 0.86,
+  `renderOrder 5`), стекло (`MeshPhysicalMaterial`, opacity 0.34, clearcoat 1,
+  `envMapIntensity` 2.20, `renderOrder 6`), этикетка-цилиндр (`renderOrder 7`), пробка.
+  Стекло и спирт обязаны быть прозрачными — иначе «водку» не видно; этикетка и пробка
+  непрозрачные по смыслу (проверка `rus_bottle_glass`: прозрачных мешей ≥ 4, из них со
+  спиртом ≥ 2). Позиция — из `LOBE_C[i]` через ту же формулу формы + `WOB.lobes[i]`,
+  поэтому вызов строго после `wobApply()`.
+
+Общее по вызовам: все четыре сеттера вызываются в `animate` пачкой после `wobApply()` и
+в `restartGame` с нулём (`setUshankaLook(0, 0)` и т. д.) — поле `S` обнулить НЕДОСТАТОЧНО,
+меш обязан стать `visible = false` (проверки `restart_costume_off`, `*_off`).
+
+Голоса событий (`rusVoice` / `negVoice` / `chnVoice` в `js1_core.js`) играются ОДИН РАЗ
+за событие, не в лупе; запасной синтез (`rusSynth` / `negSynth` / `chnSynth`) — только
+если файл не докачался. `voiceStop(kind)` на `endEvent`, `voiceStopAll()` на рестарте.
+
+Правка внешности — со скриншотом `tools/ps1/shotgc.ps1 rus|neg|chn` и прогоном
+`events_inject.js` (секции 5c/5d/5e).

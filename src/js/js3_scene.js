@@ -360,8 +360,11 @@ function updateHair(t) {
      остались бы висеть в воздухе, ведь setMatrixAt в этом кадре уже
      не вызывается.
      То же право у «Ювелира»: щетина не торчит и из бриллианта, поэтому
-     hdk гасится и по S.gem — волосы съеживаются к корню следом за камнем. */
-  var hdk = 1 - clamp(S.denim + (S.gem || 0), 0, 1);
+     hdk гасится и по S.gem — волосы съеживаются к корню следом за камнем.
+      И то же право у «Русского»: яички стали бутылками, кожа просела под
+      стекло, и щетина не имеет права расти сквозь бутылку — её гасит
+      S.vodka. */
+  var hdk = 1 - clamp(S.denim + (S.gem || 0) + (S.vodka || 0), 0, 1);
   if (hdk < 0.02) {
     if (!hairHidden) {
       for (var hv = 0; hv < hairMeshes.length; hv++) hairMeshes[hv].mesh.visible = false;
@@ -381,6 +384,13 @@ function updateHair(t) {
   var ckx = 1 - COLD.kx * coldK, cky = 1 - COLD.ky * coldK, ckz = 1 - COLD.kz * coldK;
   var cwink = COLD.wrinkle * coldK;
   var doCold = coldK > 0.0005;
+  /* ФОРМА СОБЫТИЯ («нИгорь» растит мешок, «Китаец» сжимает яички,
+     «Русский» просаживает доли под бутылки). Те же коэффициенты, что
+     считает wobApply для кожи: волос сидит В коже и обязан ехать за ней,
+     иначе при росте щетина повиснет внутри мешка, а при сжатии — торчит
+     в воздухе. */
+  var SH = shapeCalc(), evOn = SH.on;
+  var evGx = SH.gx, evGy = SH.gy, evGz = SH.gz, evPiv = SH.piv, evL = SH.lobe;
   /* вмятина под пальцем — та же, что в wobApply, иначе при нажатии кожа
      проминается, а основания волос остаются висеть над ней */
   var dd = DENT.t > 0 ? DENT.a * DENT.t * DENT.t : 0;
@@ -433,6 +443,18 @@ function updateHair(t) {
       px -= d.nx[i] * hwd; py -= d.ny[i] * hwd; pz -= d.nz[i] * hwd;
       px *= ckx; py = COLD.piv + (py - COLD.piv) * cky; pz *= ckz;
     }
+    /* та же форма события, что в wobApply: общий множитель вокруг evPiv
+       плюс своя порция сжатия для каждой доли (её вес привязки) */
+    if (evOn) {
+      px *= evGx; py = evPiv + (py - evPiv) * evGy; pz *= evGz;
+      var hf0 = evL * d.wl[i], hf1 = evL * d.wr[i];
+      if (hf0 > 0.0002) {
+        px += (LOBE_C[0].x - px) * hf0; py += (LOBE_C[0].y - py) * hf0; pz += (LOBE_C[0].z - pz) * hf0;
+      }
+      if (hf1 > 0.0002) {
+        px += (LOBE_C[1].x - px) * hf1; py += (LOBE_C[1].y - py) * hf1; pz += (LOBE_C[1].z - pz) * hf1;
+      }
+    }
 
     /* направление: нормальная составляющая 0.72 — корешок выходит под углом,
        а дуга ленты дальше отводит волос наружу, поэтому кончик торчит над
@@ -459,8 +481,10 @@ function updateHair(t) {
     vx /= L; vy /= L; vz /= L;
     /* ось волоса уходит в то же сжатие, что и кожа: по высоте вектор
        сплюсывается, и щетина ложится вдоль уменьшившейся доли */
-    if (doCold) {
-      vx *= ckx; vy *= cky; vz *= ckz;
+    if (doCold || evOn) {
+      vx *= (doCold ? ckx : 1) * evGx;
+      vy *= (doCold ? cky : 1) * evGy;
+      vz *= (doCold ? ckz : 1) * evGz;
       L = Math.sqrt(vx * vx + vy * vy + vz * vz) || 1;
       vx /= L; vy /= L; vz /= L;
     }
@@ -719,6 +743,12 @@ function initScene() {
   buildMaraca();       // роспись яичек «маракасы» для события «Мексиканец»
   buildSombrero();     // шляпа «мексиканца»: висит на шее, видна только во время события
   buildGem();          // бриллиантовый слой события «Ювелир» (грани — из нормалей)
+  /* Костюм трёх новых событий (js2f). ПОСЛЕ buildGem: бутылкам нужно то же
+     отражение окружения (GEM_ENV + PMREM), что и бриллианту. */
+  buildUshanka();        // ушанка «Русского»
+  buildBandana();        // бандана «нИгоря»
+  buildConeHat();        // соломенная конусная шляпа «Китайца»
+  buildBottles();        // яички-бутылки водки (сначала GEM_ENV из buildGem)
   buildHair();
   buildParticles();
   buildMist();

@@ -4,10 +4,11 @@
           - множители: золото x15, земля x10, мексиканец x50, Игорь x200,
         ЮВЕЛИР x500; у льда минус ДИНАМИЧЕСКИЙ (от -1 до -ICE_CAP: чесание на
         морозе его углубляет, в покое он медленно оттаивает); «тишины» больше
-        нет — событие приходит всегда, и событий теперь ШЕСТЬ;
-      - шансы: мексиканец 10 %, Игорь 5 %, золото 35 %, лёд 20 %, земля 29 %,
-        ювелир 1 % (сумма ровно 100 %) — меряется и по границам интервалов, и
-        частотой на 20000 бросков;
+        нет — событие приходит всегда, и событий теперь ДЕВЯТЬ;
+      - шансы: мексиканец, «Русский», «нИгорь» и «Китаец» — по 10 % каждый
+        (ОДИНАКОВЫЙ шанс, это условие ТЗ), Игорь 5 %, золото 24 %, лёд 15 %,
+        земля 15 %, ювелир 1 % (сумма ровно 100 %) — меряется и по границам
+        интервалов, и частотой на 20000 бросков;
       - баннер короткий (2–5 слов) и подсвечен по редкости события (класс
         rarN), у самого редкого события рамка осыпается конфетти;
       - «Ювелир»: мошонка превращается в бриллиант — огранка лежит в самой
@@ -15,6 +16,10 @@
         камнем прячутся, блик вспыхивает по униформе uFlare;
      - Игорь красит мешок в джинсу (map/bump меняются), мексиканец надевает
        сомбреро (объект появляется) и включает встроенную музыку;
+      - «Русский»: ушанка и ДВЕ бутылки на месте долей (стекло прозрачное,
+        доля проседает внутрь стекла, щетина под ним спрятана); «нИгорь»:
+        бандана, кожа темнеет, мешок растёт, а низ НЕ пересекает пол;
+        «Китаец»: соломенная конусная шляпа и сильно уменьшившиеся доли;
      - встроенные звуки (base64) реально декодируются: igor ≈ 1.07 с,
        mex ≈ 15.17 с;
      - достижения: 500 / 2500 / x5 три секунды / 600 с / 1000 по золоту /
@@ -70,15 +75,18 @@
 
     (function () {
       /* ---- 2. выбор события по шансам ---- */
-      var kinds = ['mex', 'igor', 'gold', 'ice', 'quake', 'jew'];
-      var got = [d.evKind(0.05), d.evKind(0.12), d.evKind(0.30), d.evKind(0.60),
-                 d.evKind(0.85), d.evKind(0.995)];
+      var kinds = ['mex', 'rus', 'neg', 'chn', 'igor', 'gold', 'ice', 'quake', 'jew'];
+      var got = [d.evKind(0.05), d.evKind(0.15), d.evKind(0.25), d.evKind(0.35),
+                 d.evKind(0.42), d.evKind(0.60), d.evKind(0.75), d.evKind(0.90),
+                 d.evKind(0.995)];
       ok(got.join(',') === kinds.join(','), 'pick_probs', got.join(','));
-      /* Границы интервалов шансов: 10 / 5 / 35 / 20 / 29 / 1 процент ровно,
+      /* Границы интервалов шансов: 10/10/10/10/5/24/15/15/1 процент ровно,
          без «примерно». Проверяем обе стороны каждого шва. */
-      var bd = [[0.099, 'mex'], [0.10, 'igor'], [0.149, 'igor'], [0.15, 'gold'],
-                [0.499, 'gold'], [0.50, 'ice'], [0.699, 'ice'], [0.70, 'quake'],
-                [0.989, 'quake'], [0.99, 'jew'], [0.999, 'jew']];
+      var bd = [[0.099, 'mex'], [0.10, 'rus'], [0.199, 'rus'], [0.20, 'neg'],
+                [0.299, 'neg'], [0.30, 'chn'], [0.399, 'chn'], [0.40, 'igor'],
+                [0.449, 'igor'], [0.45, 'gold'], [0.689, 'gold'], [0.69, 'ice'],
+                [0.839, 'ice'], [0.84, 'quake'], [0.989, 'quake'], [0.99, 'jew'],
+                [0.999, 'jew']];
       var bdBad = [];
       bd.forEach(function (b) {
         if (d.evKind(b[0]) !== b[1]) bdBad.push(b[0] + '->' + d.evKind(b[0]));
@@ -88,9 +96,11 @@
       for (var i = 0; i < 4000; i++) { var k = d.evKind(Math.random()); if (kinds.indexOf(k) < 0) miss++; }
       ok(miss === 0, 'pick_domain', miss);
       /* Фактические шансы на 20000 бросков: заявленные проценты обязаны
-         сходиться, иначе «10/5/35/20/29/1» — только слова в комментарии.
-         Допуск — 4 средних квадратных отклонения для данной доли. */
-      var FR = { mex: 0.10, igor: 0.05, gold: 0.35, ice: 0.20, quake: 0.29, jew: 0.01 };
+         сходиться, иначе «10/10/10/10/5/24/15/15/1» — только слова в
+         комментарии. Допуск — 4 средних квадратных отклонения для данной
+         доли. */
+      var FR = { mex: 0.10, rus: 0.10, neg: 0.10, chn: 0.10, igor: 0.05,
+                 gold: 0.24, ice: 0.15, quake: 0.15, jew: 0.01 };
       var cnt = {}, N = 20000, sumP = 0;
       for (q = 0; q < kinds.length; q++) cnt[kinds[q]] = 0;
       for (q = 0; q < N; q++) cnt[d.evKind(Math.random())]++;
@@ -103,13 +113,24 @@
       }
       ok(frBad.length === 0, 'pick_freq', frBad.join(' '));
       ok(Math.abs(sumP - 1) < 1e-9, 'pick_sum100', sumP.toFixed(6));
+      /* Равные шансы четырёх «одевающих» событий меряются ПО ФАКТУ: доли
+         mex/rus/neg/chn не должны разойтись больше, чем на 0.012 (≈4σ для
+         разности двух долей по 10 %). */
+      var eqBad = [];
+      ['rus', 'neg', 'chn'].forEach(function (k) {
+        var dif = Math.abs(cnt[k] - cnt.mex) / N;
+        if (dif > 0.012) eqBad.push(k + '=' + cnt[k] + ' vs mex=' + cnt.mex);
+      });
+      ok(eqBad.length === 0, 'pick_equal_dressing', eqBad.join(' '));
       /* «тишины» нет: ни один вызов не должен кончаться пустым событием */
       d.evEnd();
       ok(g.eventName === null, 'ev_reset');
 
       /* ---- 3. текст баннера, множитель и ОТСУТСТВИЕ тоста ---- */
-      var T = { gold: 0.30, ice: 0.60, quake: 0.85, igor: 0.12, mex: 0.05, jew: 0.995 };
-      var multExp = { gold: 15, ice: -1, quake: 10, igor: 200, mex: 50, jew: 500 };
+      var T = { gold: 0.60, ice: 0.75, quake: 0.90, igor: 0.42, mex: 0.05, jew: 0.995,
+              rus: 0.15, neg: 0.25, chn: 0.35 };
+      var multExp = { gold: 15, ice: -1, quake: 10, igor: 200, mex: 50, jew: 500,
+                      rus: 50, neg: 50, chn: 50 };
       kinds.forEach(function (k) {
         d.evEnd(); drain();
         fireEvent(T[k]);
@@ -127,6 +148,9 @@
       ok(d.evInfo.igor.text.indexOf('джинса') >= 0, 'igor_text', d.evInfo.igor.text);
       ok(d.evInfo.quake.text.indexOf('Держись') >= 0, 'quake_text', d.evInfo.quake.text);
       ok(d.evInfo.jew.text.indexOf('ювелир') >= 0, 'jew_text', d.evInfo.jew.text);
+      ok(d.evInfo.rus.text.indexOf('водку') >= 0, 'rus_text', d.evInfo.rus.text);
+      ok(d.evInfo.neg.text.indexOf('темнее') >= 0, 'neg_text', d.evInfo.neg.text);
+      ok(d.evInfo.chn.text.indexOf('Китаец') >= 0, 'chn_text', d.evInfo.chn.text);
       var lng = [];
       for (q = 0; q < kinds.length; q++) {
         var wcnt = d.evInfo[kinds[q]].text.replace(/\s+/g, ' ').trim().split(' ').length;
@@ -138,6 +162,17 @@
          событие становится реже; на элементе баннера висит класс rarN. */
       ok(d.evInfo.jew.rar > d.evInfo.igor.rar && d.evInfo.igor.rar > d.evInfo.mex.rar,
          'rar_order', d.evInfo.jew.rar + '/' + d.evInfo.igor.rar + '/' + d.evInfo.mex.rar);
+      /* Множитель И редкость четырёх «одевающих» событий одинаковы (ТЗ),
+         а длительности трёх новых подогнаны под длину их дорожки
+         (точные секунды сверяет clips_inject.js с реальным буфером). */
+      var rmBad = [], ddBad = [];
+      ['rus', 'neg', 'chn'].forEach(function (k) {
+        if (d.evInfo[k].mult !== d.evInfo.mex.mult) rmBad.push('mult ' + k + '=' + d.evInfo[k].mult);
+        if (d.evInfo[k].rar !== d.evInfo.mex.rar) rmBad.push('rar ' + k + '=' + d.evInfo[k].rar);
+        if (d.evInfo[k].dur < 14 || d.evInfo[k].dur > 20) ddBad.push(k + '=' + d.evInfo[k].dur);
+      });
+      ok(rmBad.length === 0, 'mult_rar_equal_dressing', rmBad.join(' '));
+      ok(ddBad.length === 0, 'voice_dur_range', ddBad.join(' '));
       d.evEnd(); fireEvent(T.jew);
       ok($('eventBanner').className.indexOf('rar' + d.evInfo.jew.rar) >= 0, 'banner_rar',
          $('eventBanner').className);
@@ -146,7 +181,7 @@
       d.evEnd();
       /* ---- 4. «Игорь»: джинса реально меняет материал ---- */
       d.evEnd(); stepEv(40);
-      fireEvent(0.12);
+      fireEvent(T.igor);
       stepEv(60);
       ok(g.denim > 0.9, 'igor_denim', g.denim.toFixed(2));
       d.denimFx(g.denim);                        // material ведёт игровой цикл, зовём сами
@@ -238,8 +273,106 @@
       d.updateHair(0);
       ok(d.hairVis() === 12, 'hair_back_after_jew', d.hairVis());
 
+      /* ---- 5c. «Русский»: ушанка и яички-бутылки ---- */
+      d.evEnd(); stepEv(80); d.apply();
+      var bbase = d.bb();                       // базовый габарит: [dx, dy, dz, min.y]
+      fireEvent(T.rus);
+      stepEv(140);
+      ok(g.vodka > 0.9 && g.ushanka > 0.9, 'rus_fields',
+         g.vodka.toFixed(2) + '/' + g.ushanka.toFixed(2));
+      d.ushFx(g.ushanka, 0); d.botFx(g.vodka, 0); d.apply();
+      var uo = d.ushObj();
+      ok(uo && uo.visible, 'rus_ushanka', uo ? (uo.visible ? 1 : 0) : 'null');
+      ok(d.kids(uo) >= 6, 'ushanka_parts', d.kids(uo));    // тулья, кант, 2 уха, клапан, звезда
+      var bo = d.botObj();
+      ok(bo && bo.visible && d.botKids() === 2, 'rus_bottles', d.botKids());
+      /* стекло и спирт обязаны быть ПРОЗРАЧНЫМИ: без этого «водку» не видно,
+         а бутылка выглядит пластиковым цилиндром. Этикетка и пробка —
+         непрозрачные по смыслу (бумага и фольга), их здесь не считаем. */
+      var trn = 0, opa = 0;
+      if (bo) bo.traverse(function (o) {
+        if (o.isMesh && o.material.transparent) { trn++; if (o.material.opacity > 0.5) opa++; }
+      });
+      ok(trn >= 4 && opa >= 2, 'rus_bottle_glass', trn + '/' + opa);
+      /* бутылка сидит НА своей доле: X разные по знаку и одинаковы по модулю */
+      var bp0 = bo.children[0].position, bp1 = bo.children[1].position;
+      ok(bp0.x < -0.2 && bp1.x > 0.2 && Math.abs(Math.abs(bp0.x) - Math.abs(bp1.x)) < 0.15,
+         'rus_bottle_place', bp0.x.toFixed(2) + '/' + bp1.x.toFixed(2));
+      /* кожа доли проседает ВНУТРЬ стекла, иначе она выпирает сквозь него */
+      var bsk = d.bb();
+      ok(bsk[0] < bbase[0] - 0.05, 'rus_lobe_sink',
+         bbase[0].toFixed(3) + '->' + bsk[0].toFixed(3));
+      /* щетина под стеклом не имеет права торчать — как под джинсой и камнем */
+      d.updateHair(0);
+      ok(d.hairVis() === 0, 'rus_hair_hidden', d.hairVis());
+      d.evEnd(); stepEv(160); d.ushFx(g.ushanka, 0); d.botFx(g.vodka, 0); d.apply();
+      ok(!uo.visible && !bo.visible, 'rus_costume_off');
+      ok(g.vodka === 0 && g.ushanka === 0, 'rus_fields_off', g.vodka + '/' + g.ushanka);
+      var bback = d.bb();
+      ok(Math.abs(bback[0] - bbase[0]) < 0.02, 'rus_shape_back',
+         bbase[0].toFixed(3) + '/' + bback[0].toFixed(3));
+      d.updateHair(0);
+      ok(d.hairVis() === 12, 'hair_back_after_rus', d.hairVis());
+
+      /* ---- 5d. «нИгорь»: бандана, тёмная кожа, сильный рост ---- */
+      d.evEnd(); stepEv(80); d.skin();
+      var cbase = d.skinAvg();
+      fireEvent(T.neg);
+      stepEv(180);
+      ok(g.bandana > 0.9 && g.negSkin > 0.9 && g.negGrow > 0.9, 'neg_fields',
+         [g.bandana, g.negSkin, g.negGrow].map(function (v) { return v.toFixed(2); }).join('/'));
+      d.bandFx(g.bandana, 0); d.apply(); d.skin();
+      var bano = d.bandObj();
+      ok(bano && bano.visible, 'neg_bandana', bano ? (bano.visible ? 1 : 0) : 'null');
+      ok(d.kids(bano) >= 6, 'bandana_parts', d.kids(bano));  // повязка, узел, 2 петли, 2 хвоста
+      var b0n = bbase, b1n = d.bb();
+      ok(b1n[0] > b0n[0] * 1.25 && b1n[1] > b0n[1] * 1.25 && b1n[2] > b0n[2] * 1.25,
+         'neg_grow', b0n.join('/') + ' -> ' + b1n.join('/'));
+      /* НИЖНИЙ КРАЙ не имеет права пересечь пол (туда падает тень):
+         мировая y низа = локальная min.y + GROUP_Y (0.34) */
+      ok(b1n[3] + 0.34 > d.floor + 0.10, 'neg_floor',
+         (b1n[3] + 0.34).toFixed(3) + ' vs floor ' + d.floor.toFixed(3));
+      /* кожа стала ТЁМНО-КОРИЧНЕВОЙ: средний вершинный цвет упал и держит
+         порядок каналов r > g > b (коричневый), а не розовый r >> g ≈ b */
+      var cneg = d.skinAvg();
+      ok(cneg[0] < cbase[0] - 0.12, 'neg_skin_darker',
+         cbase[0].toFixed(3) + '->' + cneg[0].toFixed(3));
+      ok(cneg[0] > cneg[1] && cneg[1] > cneg[2], 'neg_skin_brown',
+         cneg.map(function (v) { return v.toFixed(3); }).join('/'));
+      d.evEnd(); stepEv(200); d.bandFx(g.bandana, 0); d.apply(); d.skin();
+      ok(!bano.visible, 'neg_bandana_off');
+      ok(g.bandana === 0 && g.negSkin === 0 && g.negGrow === 0, 'neg_fields_off',
+         g.bandana + '/' + g.negSkin + '/' + g.negGrow);
+      var brest = d.bb(), cback = d.skinAvg();
+      ok(Math.abs(brest[1] - b0n[1]) < 0.02, 'neg_shape_back',
+         b0n[1].toFixed(3) + '/' + brest[1].toFixed(3));
+      ok(Math.abs(cback[0] - cbase[0]) < 0.02, 'neg_skin_back',
+         cbase[0].toFixed(3) + '/' + cback[0].toFixed(3));
+
+      /* ---- 5e. «Китаец»: соломенная конусная шляпа и очень мелкие яички ---- */
+      d.evEnd(); stepEv(80); d.apply();
+      var b0c = d.bb();
+      fireEvent(T.chn);
+      stepEv(260);
+      ok(g.coneHat > 0.9 && g.chnShrink > 0.9, 'chn_fields',
+         g.coneHat.toFixed(2) + '/' + g.chnShrink.toFixed(2));
+      d.coneFx(g.coneHat, 0); d.apply();
+      var co = d.coneObj();
+      ok(co && co.visible, 'chn_cone', co ? (co.visible ? 1 : 0) : 'null');
+      ok(d.kids(co) >= 3, 'cone_parts', d.kids(co));        // конус, кант полей, макушка
+      var b1c = d.bb();
+      ok(b1c[0] < b0c[0] * 0.75 && b1c[2] < b0c[2] * 0.75, 'chn_shrink',
+         b0c.join('/') + ' -> ' + b1c.join('/'));
+      d.evEnd(); stepEv(200); d.coneFx(g.coneHat, 0); d.apply();
+      ok(!co.visible, 'chn_cone_off');
+      ok(g.coneHat === 0 && g.chnShrink === 0, 'chn_fields_off',
+         g.coneHat + '/' + g.chnShrink);
+      var b2c = d.bb();
+      ok(Math.abs(b2c[0] - b0c[0]) < 0.02 && Math.abs(b2c[2] - b0c[2]) < 0.02, 'chn_shape_back',
+         b0c[0].toFixed(3) + '/' + b2c[0].toFixed(3));
+
       /* ---- 6. ледяной ветер СНИМАЕТ очки ---- */
-      d.evEnd(); fireEvent(0.55);
+      d.evEnd(); fireEvent(T.ice);
       g.score = 500; g.combo = 1;
       d.score(10);
       ok(g.score === 490, 'ice_minus', g.score);
@@ -252,7 +385,7 @@
       ok(g.score === 10, 'plain_plus', g.score);
 
       /* ---- 6b. лёд: минус КРЕПНЕТ от чесания и оттаивает в покое ---- */
-      d.evEnd(); fireEvent(0.60);
+      d.evEnd(); fireEvent(T.ice);
       stepEv(3);
       var m0 = g.eventMult, burn0 = g.iceBurn;
       ok(m0 === -1 && burn0 === 0, 'ice_start_minus1', m0 + '/' + burn0);
@@ -331,7 +464,7 @@
 
       /* ---- 8. золотое яичко платит только по золоту, и это идёт в a5 ---- */
       d.evEnd(); g.ach = {}; g.score = 0; g.goldScore = 0; g.combo = 1;
-      fireEvent(0.30);
+      fireEvent(T.gold);
       ok(g.eventName === 'gold' && (g.goldIndex === 0 || g.goldIndex === 1), 'gold_kind');
       g.score = 0; g.goldScore = 0; g.eventName = 'gold'; d.score(50);
       /* копилка a5 («Золотые руки») считает ровно те очки, что упали на счёт,
@@ -445,19 +578,35 @@
       g.sideLean = 0.26; g.eventsSurvived = 4; g.goldScore = 900; g.x5time = 2;
       g.keyBuf = 'chesat'; g.negFlash = 1; g.shake = 0.1;
       g.gem = 1; g.gemFlare = 1; g.flareHit = 1; g.flareT = 3; g.iceBurn = 5;
+      g.ushanka = 1; g.vodka = 1; g.bandana = 1; g.negSkin = 1; g.negGrow = 1;
+      g.coneHat = 1; g.chnShrink = 1;
       d.restart();
       ok(g.denim === 0 && g.sombrero === 0 && g.salsa === 0 && !g.overheated &&
          g.sideLean === 0 && g.eventsSurvived === 0 && g.goldScore === 0 &&
          g.x5time === 0 && g.keyBuf === '' && g.negFlash === 0 && g.shake === 0 &&
-         g.gem === 0 && g.gemFlare === 0 && g.flareHit === 0 && g.iceBurn === 0,
+         g.gem === 0 && g.gemFlare === 0 && g.flareHit === 0 && g.iceBurn === 0 &&
+          g.ushanka === 0 && g.vodka === 0 && g.bandana === 0 && g.negSkin === 0 &&
+          g.negGrow === 0 && g.coneHat === 0 && g.chnShrink === 0,
          'restart_clean',
          [g.denim, g.sombrero, g.salsa, g.overheated, g.sideLean, g.eventsSurvived,
-          g.goldScore, g.x5time, g.gem, g.gemFlare, g.iceBurn].join('/'));
+          g.goldScore, g.x5time, g.gem, g.gemFlare, g.iceBurn,
+           g.ushanka, g.vodka, g.bandana, g.negSkin, g.negGrow,
+           g.coneHat, g.chnShrink].join('/'));
       ok($('zzz').children.length === 0 && $('confetti').children.length === 0, 'dom_clean');
       ok(d.mats()[2] === 0 && !d.sombrObj().visible, 'restart_material',
         JSON.stringify(d.mats()));
       ok(!d.gemObj().visible && d.gemU.uFlare.value === 0, 'restart_gem_off',
          d.gemObj().visible + '/' + d.gemU.uFlare.value);
+      /* предметы новых событий обязано не только обнулить поля — они должны
+         быть СПРЯТАНЫ, а форма мешка обязана вернуться к базовой */
+      ok(!d.ushObj().visible && !d.botObj().visible && !d.bandObj().visible &&
+         !d.coneObj().visible, 'restart_costume_off',
+         [d.ushObj().visible, d.botObj().visible, d.bandObj().visible,
+          d.coneObj().visible].join('/'));
+      d.apply();
+      var bres = d.bb();
+      ok(Math.abs(bres[1] - bbase[1]) < 0.02, 'restart_shape_back',
+         bbase[1].toFixed(3) + '/' + bres[1].toFixed(3));
 
       /* ---- 14. встроенные клипы: декодирование завершилось? ---- */
       var c = d.clips();
@@ -479,6 +628,16 @@
       } else {
         ok(c.jew > 1 && c.jew < 20, 'clip_jew', c.jew);
       }
+      /* дорожки трёх новых событий — длинные (14.7 / 14.5 / 19.1 с), и
+         событие по длительности под них подогнано */
+      ['rus', 'neg', 'chn'].forEach(function (n, ix) {
+        var xi = 3 + ix;
+        if (c[n] < 0 && c.st[xi] === 'wait' && !c.err[xi] && !!c.src[xi]) {
+          L.push('skip:clip_' + n + '[decode-wait src=' + c.src[xi] + ']');
+        } else {
+          ok(c[n] > 13 && c[n] < 20, 'clip_' + n, c[n]);
+        }
+      });
 
       var bad = [], good = 0;
       for (var zi = 0; zi < L.length; zi++) {

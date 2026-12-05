@@ -319,7 +319,7 @@ const SURFACE = [
   'lastX', 'lastY', 'lastMoveT', 'addScore', 'setBonus', 'bonusMult', 'nowS', 'checkAchievements',
   'saveBest', 'saveBestLocal', 'flushRecordToast', 'REC_QUIET',
   'EVENT_INFO', 'pickEvent', 'startEvent', 'endEvent', 'updateEvents',
-  'ICE_CAP', 'ICE_BURN',
+  'ICE_CAP', 'ICE_BURN', 'evLerp', 'shapeCalc', 'GROW', 'SHRINK', 'BOTTLE_SINK',
   'cleanName', 'playerName', 'playerNameSet', 'loadPlayerName', 'setPlayerName', 'LB', 'lbCfg', 'lbConfigured',
   'cookieGet', 'cookieSet', 'lbRecord', 'lbMineBest', 'applyRemoteBest', 'lbKey', 'NAME_BAD',
   'cheatEnabled', 'cheatShow', 'cheatFeed', 'CH_SEQ'
@@ -363,7 +363,7 @@ function readSource(cfgOverride) {
   /* звук в unit-режиме не нужен вовсе: AudioContext здесь стаб. Токены
      (base64 и путь к файлу рядом со страницей) обнуляем так же, как это
      делает сборщик при отсутствующем файле */
-  ['IGOR', 'MEX', 'JEW'].forEach(k => {
+  ['IGOR', 'MEX', 'JEW', 'RUS', 'NEG', 'CHN'].forEach(k => {
     js = js.split('__AUDIO_' + k + '__').join('');
     js = js.split('__AUDIO_URL_' + k + '__').join('');
   });

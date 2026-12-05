@@ -108,6 +108,15 @@ var S = {
      гранях вспыхивает редко, его ведут flareT (пауза до вспышки),
      flareHit (текущая вспышка) и gemFlare = gem × flareHit. */
   gem: 0, gemFlare: 0, flareT: 0, flareHit: 0,
+  /* ---------------- «Русский», «нИгорь», «Китаец» ----------------
+      ushanka/bandana/coneHat — головные уборы трёх новых событий (0..1,
+      надеваются пружиной, как сомбреро); vodka — яички стали бутылками
+      водки (0..1); negSkin — кожа мошонки стала тёмно-коричневой;
+      negGrow — мошонка сильно выросла; chnShrink — яички сильно сжались.
+      Всё плавно гонится к нулю в updateEvents, поэтому переход плавный и
+      при рестарте, и при досрочном конце события. */
+  ushanka: 0, vodka: 0, bandana: 0, negSkin: 0, negGrow: 0,
+  coneHat: 0, chnShrink: 0,
   iceBurn: 0,              // «ледяной ветер»: насколько глубок уже минус
   goldScore: 0,            // очки, набранные во время «золотого яичка» (ачивка a5)
   eventsSurvived: 0,       // сколько событий дожило до конца за заход (a6)
@@ -141,23 +150,26 @@ try { S.best = parseInt(localStorage.getItem(String(cfgGet('bestKey', 'scratch3d
 var AU = { ctx: null, master: null, noise: null, pink: null, muted: false,
            rub: null, rubLast: -1e9, rubSpd: 0,
            clip: {}, clipReq: {}, clipWant: {}, clipErr: {}, mex: null, jew: null,
-           synth: null, snore: null };
+           voice: {}, synth: null, snore: null };
 
 /* ---------------- ГОЛОСА ----------------
-   Голоса (Игорь, марьячи, реплика «ювелир») лежат РЯДОМ со страницей файлами:
+   Голоса (Игорь, марьячи, реплика «ювелир», «Русский», «нИгорь», «Китаец»)
+   лежат РЯДОМ со страницей файлами:
    сборщик кладёт их в dist/media/ (build.audioDir), а в код уходят только
    относительные пути вместо токенов времени сборки (tools/build.js). Игра берёт файл по fetch
    при первом запуске звука и декодирует в AudioBuffer. На GitHub Pages файл
    отдаётся с того же адреса, что и страница, поэтому CORS не мешает.
-   Зачем так: index.html весит втрое меньше и грузится сразу, а ~0.5 МБ речи
+   Зачем так: index.html весит втрое меньше и грузится сразу, а ~1.7 МБ речи
    качаются только тогда, когда событие реально началось (а у половины заходов
    не начинается ни одно). Честная цена: если открыть index.html двойным
    кликом (file://), fetch локальный файл не отдаёт — там играют синтезированные
    запасные варианты; полный звук локально даёт node tools/serve.js.
    CLIP_B64 — запасной путь (build.audioInline = true): есть base64 в токене —
    берём его, сеть не трогаем вовсе. */
-var CLIP_B64 = { igor: '__AUDIO_IGOR__', mex: '__AUDIO_MEX__', jew: '__AUDIO_JEW__' };
-var CLIP_URL = { igor: '__AUDIO_URL_IGOR__', mex: '__AUDIO_URL_MEX__', jew: '__AUDIO_URL_JEW__' };
+var CLIP_B64 = { igor: '__AUDIO_IGOR__', mex: '__AUDIO_MEX__', jew: '__AUDIO_JEW__',
+                 rus: '__AUDIO_RUS__', neg: '__AUDIO_NEG__', chn: '__AUDIO_CHN__' };
+var CLIP_URL = { igor: '__AUDIO_URL_IGOR__', mex: '__AUDIO_URL_MEX__', jew: '__AUDIO_URL_JEW__',
+                 rus: '__AUDIO_URL_RUS__', neg: '__AUDIO_URL_NEG__', chn: '__AUDIO_URL_CHN__' };
 
 function b64ToBuf(b64) {
   if (!b64) return null;
@@ -208,6 +220,7 @@ function clipFlush(name) {
   if (!w || !AU.clip[name]) { AU.clipWant[name] = null; return; }
   AU.clipWant[name] = null;
   if (w.kind === 'music') mariachiStart();
+  else if (w.kind === 'voice') voicePlay(name, w.vol);
   else clipPlay(name, w.opts);
 }
 function clipPlay(name, opts) {
@@ -237,6 +250,81 @@ function clipStop(h, fade) {
     h.src.stop(t + f + 0.05);
   } catch (e) {}
 }
+/* ---------------- ОДНОРАЗОВЫЕ ГОЛОСА СОБЫТИЙ ----------------
+   «Русский», «нИгорь» и «Китаец» играют ЦЕЛОЙ дорожкой: длительность
+   события подогнана под длину файла, поэтому музыка стартует один раз и
+   заканчивается вместе с событием — зацикливать её не нужно (в отличие от
+   марьячи «мексиканца», которое играет по кругу всё событие).
+   Дорожка держится в AU.voice[имя], чтобы endEvent/restart могли заглушить
+   её, если событие кончилось досрочно. */
+function voicePlay(name, vol) {
+  if (!AU.ctx) return null;
+  var h = clipPlay(name, { vol: (vol === undefined ? 0.7 : vol), fade: 0.05 });
+  if (h) { AU.voice[name] = h; return h; }
+  /* буфер ещё декодируется — просим сыграть, как только будет готов */
+  if (AU.clip[name] === undefined) {
+    AU.clipWant[name] = { kind: 'voice', vol: (vol === undefined ? 0.7 : vol) };
+    clipLoad(name);
+  }
+  return null;
+}
+function voiceStop(name) {
+  var h = AU.voice[name];
+  if (!h) return;
+  clipStop(h, 0.35);
+  AU.voice[name] = null;
+}
+function voiceStopAll() {
+  for (var n in AU.voice) if (AU.voice[n]) voiceStop(n);
+}
+/* ---------------- СИНТЕЗИРОВАННЫЙ ЗАПАС НОВЫХ ГОЛОСОВ ----------------
+   Файлов рядом нет (открытие двойным кликом по index.html, пустой токен,
+   сбой fetch) — играет то же самое из осцилляторов: короткий опознаваемый
+   жест события, а не целый трек. Это запасной путь, а не основной. */
+function rusSynth() {
+  /* аккордеон: быстрый минорный перебор и длинная верхняя нота */
+  var n = [440, 523, 659, 880, 659, 523];
+  for (var i = 0; i < n.length; i++) {
+    (function (f, k) { setTimeout(function () { beep(f, 0.22, 'triangle', 0.13); }, k * 110); })(n[i], i);
+  }
+  setTimeout(function () { beep(880, 0.6, 'triangle', 0.14); }, n.length * 110);
+}
+function negSynth() {
+  /* хип-хоп: четыре удара бочки с «малым барабаном» между ними */
+  if (!AU.ctx || AU.muted || !AU.noise) return;
+  try {
+    var t0 = AU.ctx.currentTime;
+    for (var i = 0; i < 4; i++) {
+      var t = t0 + i * 0.5;
+      var o = AU.ctx.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(125, t);
+      o.frequency.exponentialRampToValueAtTime(46, t + 0.2);
+      var g = AU.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.30, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+      o.connect(g); g.connect(AU.master);
+      o.start(t); o.stop(t + 0.26);
+      var s = AU.ctx.createBufferSource(); s.buffer = AU.noise;
+      var bp = AU.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1900; bp.Q.value = 0.8;
+      var sg = AU.ctx.createGain();
+      sg.gain.setValueAtTime(0.0001, t + 0.25);
+      sg.gain.exponentialRampToValueAtTime(0.16, t + 0.26);
+      sg.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+      s.connect(bp); bp.connect(sg); sg.connect(AU.master);
+      s.start(t + 0.25); s.stop(t + 0.45);
+    }
+  } catch (e) {}
+}
+function chnSynth() {
+  /* пентатоника «гучжэн»: щипковые ноты вверх и вниз по пяти ступеням */
+  if (!AU.ctx || AU.muted) return;
+  try {
+    var st = AU.ctx.currentTime + 0.04, n = [523, 587, 659, 784, 880, 1046];
+    for (var i = 0; i < n.length; i++) pluckNote(n[i], st + i * 0.16, 0.5, 0.14);
+    for (var j = 0; j < n.length; j++) pluckNote(n[n.length - 1 - j], st + 1.05 + j * 0.16, 0.5, 0.11);
+  } catch (e) {}
+}
 
 function audioInit() {
   if (AU.ctx) return;
@@ -256,6 +344,7 @@ function audioInit() {
     /* встроенные сэмплы декодируем сразу: событие с музыкой может
        начаться через минуту, и ждать декод в его момент нельзя */
     clipLoad('igor'); clipLoad('mex'); clipLoad('jew');
+    clipLoad('rus'); clipLoad('neg'); clipLoad('chn');
   } catch (e) { AU.ctx = null; }
 }
 function audioResume() { if (AU.ctx && AU.ctx.state === 'suspended') { try { AU.ctx.resume(); } catch (e) {} } }
@@ -558,7 +647,7 @@ function igorVoice() {
   return h;
 }
 /* ---------------- ЗВУК «ЮВЕЛИРА» ----------------
-    Событие играет встроенную реплику (sasha-you-are-a-jeweler.m4a, base64
+    Событие играет встроенную реплику (jeweler.m4a, base64
     в файле). Если буфер ещё не декодировался или кодек его не потянул —
     синтезированный «хрусталь»: высокий колокольчик с обертонами и
     короткая стеклянная искра сверху. Тот же жест, просто из осцилляторов. */
@@ -588,6 +677,30 @@ function jewelerTune() {
 }
 function jewStop() {
   if (AU.jew) { clipStop(AU.jew, 0.35); AU.jew = null; }
+}
+/* ---------------- ГОЛОСА «РУССКОГО», «нИГОРЯ» И «КИТАЙЦА» ----------------
+   Те же файлы рядом со страницей, что и у остальных событий, но играются
+   ОДИН РАЗ: длительность события подогнана под длину дорожки, так что
+   трек стартует с событием и замолкает вместе с ним.
+   Синтезированный жест включается ТОЛЬКО если файл заведомо недоступен
+   (AU.clip[имя] === null: file://, пустой токен сборки, сбой fetch или
+   кодек). Если буфер ещё декодируется (undefined), голос встанет в
+   очередь AU.clipWant и зазвучит, как только будет готов — награждать
+   кадр двумя дорожками не нужно. */
+function rusVoice() {
+  var h = voicePlay('rus', 0.90);
+  if (!h && AU.clip.rus === null) rusSynth();
+  return h;
+}
+function negVoice() {
+  var h = voicePlay('neg', 0.90);
+  if (!h && AU.clip.neg === null) negSynth();
+  return h;
+}
+function chnVoice() {
+  var h = voicePlay('chn', 0.90);
+  if (!h && AU.clip.chn === null) chnSynth();
+  return h;
 }
 /* Рваный «зиппер» — джинса натягивается на мошонку. */
 function denimRip() {

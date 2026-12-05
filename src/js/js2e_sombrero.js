@@ -229,6 +229,8 @@ function updateSacColor() {
   var gold = S.goldAmount, gi = S.goldIndex;
   var cold = S.cold;
   var dn = S.denim || 0;
+  var nk = S.negSkin || 0;      // «нИгорь»: тёмно-коричневая кожа
+  var vk = S.vodka || 0;       // «Русский»: кожа доли спрятана внутри бутылки
   var anyIrrit = false;
   for (var i = 0; i < n; i++) {
     var r = br, g = bg, b = bb;
@@ -249,11 +251,21 @@ function updateSacColor() {
       r *= fd; g *= fd; b *= fd;
     }
     var ir = irrit[i];
+    if (nk > 0.002) {
+      /* Тёмная кожа «нИгоря»: тон целиком даёт вершинный цвет (см.
+         NEG_TINT), поэтому мешок темнеет ровно во время события и
+         светлеет обратно, когда оно кончилось. Розовое подкрашивание
+         от чесания и холод поверх тёмной кожи не работают — их гасит
+         тот же nk. */
+      var nk2 = nk * 0.94;
+      r = lerp(r, NEG_TINT.r, nk2); g = lerp(g, NEG_TINT.g, nk2); b = lerp(b, NEG_TINT.b, nk2);
+    }
     if (ir > 0.002) {
       anyIrrit = true;
       /* Под джинсой красноты кожи не видно: там чесание оставляет светлую
-         потёртость («стёртое колено»), а не багровое пятно. */
-      var irT = dn > 0.02 ? DENIM_WORN : IRRIT_RED;
+         потёртость («стёртое колено»), а не багровое пятно. На тёмной
+         коже «нИгоря» — тот же принцип, только потёртость коричневая. */
+      var irT = dn > 0.02 ? DENIM_WORN : (nk > 0.5 ? NEG_WORN : IRRIT_RED);
       var k2 = Math.min(1, ir) * lerp(0.92, 0.58, dn);
       r = lerp(r, irT.r, k2); g = lerp(g, irT.g, k2 * 0.85); b = lerp(b, irT.b, k2 * 0.85);
     }
@@ -263,6 +275,14 @@ function updateSacColor() {
     if (dn > 0.002) {
       var dk = dn * 0.88;
       r = lerp(r, DENIM_TINT.r, dk); g = lerp(g, DENIM_TINT.g, dk); b = lerp(b, DENIM_TINT.b, dk);
+    }
+    if (vk > 0.002) {
+      /* ПОД БУТЫЛКОЙ: доля просела внутрь стекла (BOTTLE_SINK), и если
+         оставить её розовой, сквозь бутылку проглядывает «мясо». Зона доли
+         уходит в бледно-спиртовой тон: вершинный цвет умеет только
+         притемнять карту, поэтому тон именно обесцвеченный, а не голубой. */
+      var vk2 = vk * zc * 0.70;
+      r = lerp(r, VODKA_TINT.r, vk2); g = lerp(g, VODKA_TINT.g, vk2); b = lerp(b, VODKA_TINT.b, vk2);
     }
     var sh = shade[i];
     col.setXYZ(i, r * sh, g * sh, b * sh);

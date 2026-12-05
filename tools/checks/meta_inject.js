@@ -100,14 +100,35 @@
       ['Сверхзуд', 'Esc'].forEach(function (w) {
         ok(h.indexOf(w) >= 0, 'help_has_' + w.replace(/[^a-z0-9]/gi, ''));
       });
-      /* по просьбе игрока про СОБЫТИЯ в помощи ни слова: ни названий, ни шансов,
-         ни множителей — карточка удалена целиком */
-      ['СОБЫТИ', 'Золотое яичко', 'Землетрясение', 'Ледяной', 'Мексиканец', 'Игорь',
-       'ЮВЕЛИР', 'x15', 'x500', '35 %'].forEach(function (w) {
-        ok(h.indexOf(w) < 0, 'help_no_events_' + w.replace(/[^a-z0-9а-яё]/gi, '').slice(0, 8));
+      /* карточка «СОБЫТИЯ» ОБЯЗАНА быть и совпадать с EVENT_INFO: названия,
+         множители и сумма шансов. (Раньше по просьбе игрока про события в помощи
+         не было ни строчки; теперь игрок попросил нормальную справку.) */
+      ['СОБЫТИЯ', 'Золотое яичко', 'Ледяной ветер', 'Землетрясение', 'Мексиканец',
+       'Русский', 'нИгорь', 'Китаец', 'Игорь', 'Ювелир'].forEach(function (w) {
+        ok(h.indexOf(w) >= 0, 'help_event_' + w.replace(/[^a-z0-9а-яё]/gi, '').slice(0, 10));
       });
+      ['x15', 'x50', 'x200', 'x500', 'x10', '24 %', '15 %', '10 %', '5 %', '1 %'].forEach(function (w) {
+        ok(h.indexOf(w) >= 0, 'help_num_' + w.replace(/[^a-z0-9]/gi, ''));
+      });
+      /* сумма шансов в карточке = 100 % и их ровно девять: иначе текст помощи
+         разъехался с pickEvent */
+      var hc = document.querySelectorAll('#helpScreen .hCard'), evTxt = '';
+      for (var qi = 0; qi < hc.length; qi++) {
+        if (/СОБЫТИЯ/.test(hc[qi].textContent)) evTxt = hc[qi].textContent;
+      }
+      var pcn = (evTxt.match(/(\d+)\s*%/g) || []), csum = 0;
+      for (var pi = 0; pi < pcn.length; pi++) csum += parseInt(pcn[pi], 10);
+      ok(pcn.length === 9 && csum === 100, 'help_event_chance_sum',
+         pcn.length + '/' + csum);
+      /* каждый положительный множитель из EVENT_INFO назван в помощи */
+      var mBad = [];
+      ['gold', 'quake', 'mex', 'rus', 'neg', 'chn', 'igor', 'jew'].forEach(function (k) {
+        var mm = d.evInfo[k].mult;
+        if (mm > 0 && h.indexOf('x' + mm) < 0) mBad.push(k + ':x' + mm);
+      });
+      ok(mBad.length === 0, 'help_mult_matches_info', mBad.join(','));
       var cards = document.querySelectorAll('#helpScreen .hCard').length;
-      ok(cards >= 4, 'help_cards', cards);
+      ok(cards >= 6, 'help_cards', cards);
       ok(h.length > 700 && h.length < 6000, 'help_length', h.length);
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       ok(d.uiOpen() === '', 'esc_closes_panel');

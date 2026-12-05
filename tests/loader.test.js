@@ -7,7 +7,7 @@ const { test, assert, eq, near, isNum } = H;
 const G = H.loadGame();
 
 test('loader: порядок файлов взят из tools/build.js', () => {
-  eq(G.files.join(','), 'js1_core.js,js2a_form.js,js2b_phys.js,js2c_sac_gold.js,js2d_cover.js,js2e_sombrero.js,js3_scene.js,js4_game.js,js5_loop.js,js6_meta.js', 'порядок склейки');
+  eq(G.files.join(','), 'js1_core.js,js2a_form.js,js2b_phys.js,js2c_sac_gold.js,js2d_cover.js,js2e_sombrero.js,js2f_costume.js,js3_scene.js,js4_game.js,js5_loop.js,js6_meta.js', 'порядок склейки');
 });
 
 test('loader: ПУТЬ 1 (IIFE как есть) исполняется, но наружу ничего не отдаёт', () => {
