@@ -302,6 +302,9 @@ function wobStep(dt, t) {
    См. wobApply(). */
 var wobBase = null, wobWL = null, wobWR = null, wobWN = null, wobWB = null;
 var wobBL = null, wobBR = null, wobDent = null, wobNrm = null;
+/* морф доли в бутылку (js2f): черновик точки и память о прошлом кадре —
+   чтобы на кадре после конца события нормали вернулись к базовым */
+var wobBot = [0, 0, 0, 0, 0, 0], botPrev = 0, botTouched = 0;
 
 function lobeWeight(x, y, z, i) {
   var e = FORM.lobes[i];
@@ -350,6 +353,11 @@ function wobApply() {
      видит updateHair, поэтому кожа и волосины едут вместе */
   var SH = shapeCalc(), evOn = SH.on;
   var evGx = SH.gx, evGy = SH.gy, evGz = SH.gz, evPiv = SH.piv, evL = SH.lobe;
+  /* «Русский»: кожа доли становится бутылкой. Кадр бутылки считаем ЗДЕСЬ,
+     чтобы морф и стекло (setBottleLook) шли по одним числам за кадр */
+  var botA = S.vodka || 0, botOn = botA > 0.0005 || botPrev > 0.0005;
+  var botN = sacGeo.attributes.normal.array;
+  if (botA > 0.0005) bottleFrames(botA);
   for (var i = 0, k = 0; i < a.length; i += 3, k++) {
     var wl = wobWL[k], wr = wobWR[k], wn = wobWN[k], wb = wobWB[k];
     /* 1) ДЕФОРМАЦИЯ кожи: перенос за яичком (wl/wr), выпирание там, куда
@@ -408,7 +416,7 @@ function wobApply() {
       if (cwink > 0) {
         var wd2 = cwink * rugD[k];
         if (wd2 > 0) {
-          var n3 = k * 3, NN = SACG.nrm;
+                  var n3 = k * 3, NN = wobNrm;   /* базовая копия: атрибут нормалей морфом перезаписывается */
           px -= NN[n3] * wd2; py -= NN[n3 + 1] * wd2; pz -= NN[n3 + 2] * wd2;
         }
       }
@@ -434,9 +442,40 @@ function wobApply() {
         }
       }
     }
+    /* 7) МОРФ В БУТЫЛКУ («Русский»): доля не прячется под стекло, а сама
+         становится бутылкой — по тому же bottleFrames, что и стекло. Нормаль
+         уходит к нормали тела вращения; при m = 0 она строго базовая,
+         поэтому после конца события кожа возвращается ровно как была. */
+    if (botOn) {
+      var bsel = wl, bii = 0;
+      if (wr > bsel) { bsel = wr; bii = 1; }
+      if (bsel > 0.0004) {
+        /* вес морфа СВОЙ и ЖЁСТКИЙ: физический вес привязки (wl/wr) на
+           поверхности доли всего ~0.6, и при m = w кожа не дотягивалась до
+           профиля, а переходная зона на 0.2..0.6 прорезала стекло из стороны
+           в сторону. Гладкий шаг по 0.34..0.52: почти вся доля уходит на
+           профиль целиком, а кожа шейки герметично обнимает бутылку */
+        var bm = botA * smoothstep(0.34, 0.52, bsel);
+        if (bm > 0.0004) {
+          bottleMorph(px, py, pz, bii, bm, wobBot);
+          px = wobBot[0]; py = wobBot[1]; pz = wobBot[2];
+        } else {
+          wobBot[3] = 0; wobBot[4] = 1; wobBot[5] = 0; bm = 0;
+        }
+        var q3 = k * 3;
+        var anx = wobNrm[q3] + (wobBot[3] - wobNrm[q3]) * bm;
+        var any = wobNrm[q3 + 1] + (wobBot[4] - wobNrm[q3 + 1]) * bm;
+        var anz = wobNrm[q3 + 2] + (wobBot[5] - wobNrm[q3 + 2]) * bm;
+        var al = Math.sqrt(anx * anx + any * any + anz * anz) || 1;
+        botN[q3] = anx / al; botN[q3 + 1] = any / al; botN[q3 + 2] = anz / al;
+        botTouched = 1;
+      }
+    }
     a[i] = px; a[i + 1] = py; a[i + 2] = pz;
   }
   sacGeo.attributes.position.needsUpdate = true;
+  if (botTouched) sacGeo.attributes.normal.needsUpdate = true;
+  botTouched = 0; botPrev = botA;
 }
 
 function lobePos(i, out) {

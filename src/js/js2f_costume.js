@@ -47,50 +47,43 @@ function buildUshanka() {
     map: FUR_TEX, bumpMap: FUR_TEX, bumpScale: 0.022
   });
   ushanka = new THREE.Group();
-  /* тулья: верхняя половина шара, чуть вытянутая вверх */
+  /* Тулья — низкий круглый верх: ушанка ШИРЕ, чем выше. Сфера 0.40,
+     срезанная по 0.62π и сплюснутая по вертикали, — не шишка на голове. */
   var crown = new THREE.Mesh(
-    new THREE.SphereGeometry(0.40, 30, 18, 0, 6.283185, 0, Math.PI * 0.62), fur);
-  crown.scale.set(1.0, 1.04, 0.95);
+    new THREE.SphereGeometry(0.40, 32, 20, 0, 6.283185, 0, Math.PI * 0.62), fur);
+  crown.scale.set(1.0, 0.86, 1.0);
+  crown.position.y = 0.02;
   ushanka.add(crown);
-  /* меховой кант по низу — валик, к которому крепятся уши */
-  var roll = new THREE.Mesh(new THREE.TorusGeometry(0.415, 0.118, 14, 44), fur);
+  /* Меховой кант по низу — валик, к которому пришиты уши. Он ШИРЕ тульи
+     (0.400 + 0.135), поэтому шапка читается меховой оправой, а не куполом. */
+  var roll = new THREE.Mesh(new THREE.TorusGeometry(0.400, 0.135, 16, 48), fur);
   roll.rotation.x = Math.PI / 2;
-  roll.position.y = -0.20;
+  roll.position.y = -0.155;
   ushanka.add(roll);
-  /* уши: два скруглённых клапана по бокам, свисают вниз */
+  /* Уши: два клапана по бокам, свисают ниже канта. Тонкие по X и широкие
+     по Z — как меховой клапан, закрывающий ухо и щёку, а не подушечка. */
   for (var s2 = -1; s2 <= 1; s2 += 2) {
-    var flap = new THREE.Mesh(new THREE.SphereGeometry(0.27, 22, 14), fur);
-    flap.scale.set(0.80, 1.16, 0.22);
-    flap.position.set(s2 * 0.345, -0.31, 0.015);
-    flap.rotation.z = s2 * 0.10;
+    var flap = new THREE.Mesh(new THREE.SphereGeometry(0.30, 24, 16), fur);
+    flap.scale.set(0.30, 1.30, 0.98);
+    flap.position.set(s2 * 0.398, -0.400, 0.005);
+    flap.rotation.z = s2 * 0.06;
     ushanka.add(flap);
   }
-  /* передний клапан поднят вверх и завязан: так ушанка читается силуэтом
-     (плоская «лопата» лежит на тулье спереди) */
-  var front = new THREE.Mesh(new THREE.SphereGeometry(0.30, 22, 14), fur);
-  front.scale.set(1.02, 0.24, 0.36);
-  front.position.set(0, 0.14, 0.255);
-  front.rotation.x = -0.62;
-  ushanka.add(front);
-  /* красная звезда на тулье — то, что отличает ушанку от любого другого
-     зимнего головного убора */
-  var star = new THREE.Shape();
-  for (var k = 0; k < 10; k++) {
-    var ang = -Math.PI / 2 + k * Math.PI / 5;
-    var rr = (k % 2) ? 0.044 : 0.115;
-    var sx = Math.cos(ang) * rr, sy = Math.sin(ang) * rr;
-    if (k === 0) star.moveTo(sx, sy); else star.lineTo(sx, sy);
+  /* Передний и задний клапаны подняты и завязаны — классическая ушанка
+     «с задранными ушами»: по дуге лежат на тулье, краем на канте. */
+  for (s2 = 0; s2 < 2; s2++) {
+    var fold = new THREE.Mesh(new THREE.SphereGeometry(0.30, 24, 16), fur);
+    fold.scale.set(0.94, 0.30, 0.52);
+    fold.position.set(0, 0.075, s2 ? -0.335 : 0.335);
+    fold.rotation.x = s2 ? 0.52 : -0.52;
+    ushanka.add(fold);
   }
-  star.closePath();
-  var starMesh = new THREE.Mesh(new THREE.ShapeGeometry(star),
-    new THREE.MeshStandardMaterial({ color: 0xc0202a, roughness: 0.48, metalness: 0.25,
-                                     side: THREE.DoubleSide }));
-  /* центр на поверхности тульи (эллипсоид 0.40 x 0.416 x 0.38) и на 0.012
-      снаружи, чтобы лучи звезды не тонули в меху: при 0.330 боковые лучи
-      проваливались внутрь примерно на 0.02 */
-   starMesh.position.set(0, 0.200, 0.352);
-  starMesh.rotation.x = -0.34;
-  ushanka.add(starMesh);
+  /* узелок тесёмок, за которые завязаны поднятые клапаны */
+  var knot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), fur);
+  knot.position.set(0, -0.285, 0.418);
+  ushanka.add(knot);
+  /* ЗВЕЗДЫ НЕТ. Ушанка читается мехом, кантом и поднятыми ушами; звезде
+     здесь не было места (её лучи тонули в меху тульи). */
   ushanka.position.set(0, USH_Y, 0);
   ushanka.scale.setScalar(0.0001);
   ushanka.visible = false;
@@ -295,8 +288,10 @@ function setConeLook(a, t) {
 
 /* ---------------- БУТЫЛКИ ВОДКИ («Русский») ----------------
    Яички становятся бутылками: стекло, внутри — спирт с видимым уровнем,
-   сверху пробка и этикетка. Это ОТДЕЛЬНАЯ геометрия на месте доли, потому
-   что кожа под ней проседает (BOTTLE_SINK) и прячется внутрь стекла.
+   сверху пробка и этикетка. Стекло — ОТДЕЛЬНАЯ геометрия, но форму задаёт
+   не оно: кожа доли морфится на тот же профиль (bottleMorph ниже). Пока
+   доли только проседали к центру, сфера выпирала из стекла по бокам, и
+   бутылка выглядела выросшей из яичка.
    Стекло полупрозрачное с strong clearcoat и отражением окружения:
    без отражений оно выглядит плёнкой, а не стеклом. */
 var BOTTLE_PROF = [
@@ -309,6 +304,106 @@ var BOTTLE_LIQ = [
   [0.000, -0.636], [0.200, -0.636], [0.224, -0.618], [0.228, -0.590],
   [0.228, 0.050],  [0.224, 0.090],  [0.160, 0.116], [0.000, 0.118]
 ];
+
+/* -------- КОЖА ДОЛИ СТАНОВИТСЯ БУТЫЛКОЙ --------
+   Яичко НЕ прячется под стеклом — оно САМО принимает профиль бутылки:
+   вершина своей доли уходит на поверхность BOTTLE_PROF, чуть внутрь стекла.
+   Пока доли просто сжимались к центру (BOTTLE_SINK), сфера выпирала из
+   стекла по бокам и бутылка выглядела выросшей из яичка.
+   Высотная параметризация одна на всю долю: низ доли -> дно бутылки, верх
+   доли -> горлышко; на a=0.5 видно, как яичко ОБРАЩАЕТСЯ в бутылку.
+   Формула ОДНА для кожи (wobApply, js2b) и корней волос (updateHair, js3),
+   как и остальные формы событий. */
+var BOT_SKIN = 0.940;                        // кожа держится внутри стекла
+var BOT_DN = [0.640, 0.640], BOT_UP = [0.720, 0.720], BOT_SPAN_OK = 0;
+var BOT_F = [{ x: 0, y: 0, z: 0, s: 1 }, { x: 0, y: 0, z: 0, s: 1 }];
+var BOT_LUT = null;
+
+/* Реальные высоты каждой доли по БАЗОВОЙ геометрии: морф обязан попасть
+   низом доли в дно бутылки, а верхом — в пробку. Брать их «на глаз»
+   нельзя — доли разные (левая короче правой), и у бутылки снизу остаётся
+   пустое стекло, а сверху кожа не дотягивает до горлышка. */
+function botSpans() {
+  if (BOT_SPAN_OK) return;
+  BOT_SPAN_OK = 1;
+  for (var i = 0; i < 2; i++) {
+    var W = i ? wobWR : wobWL, c = LOBE_C[i], dn = 0.05, up = 0.05;
+    for (var k = 0, n = W.length; k < n; k++) {
+      if (W[k] <= 0.35) continue;
+      var y = wobBase[k * 3 + 1] - c.y;
+      if (y < 0 && -y > dn) dn = -y;
+      if (y > 0 && y > up) up = y;
+    }
+    BOT_DN[i] = dn; BOT_UP[i] = up;
+  }
+}
+
+/* Профиль, приведённый к коже: y, r и наклон dr/dy по 97 узлам t = 0..1.
+   Плоское дно (dy = 0) даёт наклон ~бесконечность, поэтому нормаль там
+   строго вниз, а не «вбок». */
+function bottleLUT() {
+  if (BOT_LUT) return BOT_LUT;
+  var N = 97, ys = new Float32Array(N), rs = new Float32Array(N), ds = new Float32Array(N);
+  var y0 = BOTTLE_PROF[0][1], y1 = BOTTLE_PROF[BOTTLE_PROF.length - 1][1];
+  for (var k = 0; k < N; k++) {
+    var y = y0 + (y1 - y0) * k / (N - 1), j = 1;
+    while (j < BOTTLE_PROF.length - 1 && BOTTLE_PROF[j][1] < y) j++;
+    var pa = BOTTLE_PROF[j - 1], pb = BOTTLE_PROF[j];
+    var dy = pb[1] - pa[1], dr = pb[0] - pa[0];
+    var u = dy > 1e-6 ? (y - pa[1]) / dy : 0;
+    ys[k] = y;
+    rs[k] = (pa[0] + dr * u) * BOT_SKIN;
+    ds[k] = dy > 1e-6 ? dr / dy : (dr > 1e-6 ? -1e3 : (dr < -1e-6 ? 1e3 : 0));
+  }
+  BOT_LUT = { n: N, y: ys, r: rs, d: ds };
+  return BOT_LUT;
+}
+
+/* Кадр бутылки i в локальных координатах group: центр доли плюс те же
+   слагаемые, что у кожи в wobApply (форма события, перенос за яичком,
+   маятник). Одну функцию зовут и стекло, и морф кожи — иначе они
+   разъедутся, и кожа снова выпряет из-под стекла. */
+function bottleFrames(a) {
+  botSpans();
+  var SH = shapeCalc();
+  var s = a < 0.70 ? 1.10 * smoothstep(0, 0.70, a) : lerp(1.10, 1, smoothstep(0.70, 1, a));
+  for (var i = 0; i < 2; i++) {
+    var c = LOBE_C[i], f = BOT_F[i], lb = WOB.lobes[i], bd = WOB.body;
+    var x = c.x * SH.gx, y = SH.piv + (c.y - SH.piv) * SH.gy, z = c.z * SH.gz;
+    x += (c.x - x) * SH.lobe; y += (c.y - y) * SH.lobe; z += (c.z - z) * SH.lobe;
+    f.x = x + lb.x + 0.90 * (bd.x + WOB.trX + WOB.qX);
+    f.y = y + lb.y + 0.90 * (bd.y + WOB.trY + WOB.qY);
+    f.z = z + lb.z + 0.90 * (bd.z + WOB.trZ + WOB.qZ);
+    f.s = s;
+  }
+  return s;
+}
+
+/* Морф одной точки: (x,y,z) -> out[0..2], нормаль out[3..5]; m — доля
+   морфа (0 = кожа как есть, 1 = поверхность бутылки). Нормаль — от тела
+   вращения: радиальное направление плюс наклон профиля. */
+function bottleMorph(x, y, z, i, m, out) {
+  var L = bottleLUT(), f = BOT_F[i], s = f.s;
+  var lx = (x - f.x) / s, ly = (y - f.y) / s, lz = (z - f.z) / s;
+  var tt = (ly + BOT_DN[i]) / (BOT_DN[i] + BOT_UP[i]);
+  if (tt < 0) tt = 0; else if (tt > 1) tt = 1;
+  var kf = tt * (L.n - 1), k0 = kf | 0, k1 = k0 + 1 < L.n ? k0 + 1 : k0, u = kf - k0;
+  var yT = L.y[k0] + (L.y[k1] - L.y[k0]) * u;
+  var rT = L.r[k0] + (L.r[k1] - L.r[k0]) * u;
+  var dr = L.d[k0] + (L.d[k1] - L.d[k0]) * u;
+  var rc = Math.sqrt(lx * lx + lz * lz), ux = 0, uz = 0;
+  if (rc > 1e-5) {
+    ux = lx / rc; uz = lz / rc;
+    var f2 = (rc + (rT - rc) * m) / rc;
+    lx *= f2; lz *= f2;
+  }
+  ly += (yT - ly) * m;
+  out[0] = f.x + lx * s; out[1] = f.y + ly * s; out[2] = f.z + lz * s;
+  var nx = ux, ny = -dr, nz = uz;
+  var ln = Math.sqrt(nx * nx + ny * ny + nz * nz);
+  if (ln < 1e-6) { nx = 0; ny = ly < 0 ? -1 : 1; nz = 0; ln = 1; }
+  out[3] = nx / ln; out[4] = ny / ln; out[5] = nz / ln;
+}
 
 function bottleLabelTexture() {
   var LW = 1024, LH = 512;
@@ -429,27 +524,23 @@ function buildBottles() {
 }
 
 /* Бутылка сидит НА доле: едет за её центром с теми же весами, что кожа
-   (wobApply) и волосы (updateHair), поэтому стекло не отстаёт при качании.
-   Формула та же, что в wobApply: общий множитель вокруг SH.piv плюс
-   притяжение к центру своей доли. */
+   (wobApply) и корни волос (updateHair) — все трое зовут bottleFrames(),
+   поэтому стекло, кожа и её морф не отстают друг от друга при качании. */
 function setBottleLook(a, t) {
   if (!bottles) return;
   var on = a > 0.01;
   if (bottles.visible !== on) bottles.visible = on;
   if (!on) return;
-  var SH = shapeCalc();
-  var s = a < 0.70 ? 1.10 * smoothstep(0, 0.70, a) : lerp(1.10, 1, smoothstep(0.70, 1, a));
+  bottleFrames(a);
   for (var i = 0; i < 2; i++) {
-    var one = bottlePair[i], c = LOBE_C[i];
-    var x = c.x * SH.gx, y = SH.piv + (c.y - SH.piv) * SH.gy, z = c.z * SH.gz;
-    x += (c.x - x) * SH.lobe; y += (c.y - y) * SH.lobe; z += (c.z - z) * SH.lobe;
-    var lb = WOB.lobes[i], bd = WOB.body;
-    x += lb.x + 0.90 * (bd.x + WOB.trX + WOB.qX);
-    y += lb.y + 0.90 * (bd.y + WOB.trY + WOB.qY);
-    z += lb.z + 0.90 * (bd.z + WOB.trZ + WOB.qZ);
-    one.position.set(x, y, z);
-    one.scale.setScalar(Math.max(0.0001, s));
-    one.rotation.z = 0.05 * Math.sin(t * 1.9 + i * 2.2) * a + (i ? -0.03 : 0.03);
-    one.rotation.x = -0.04 * Math.cos(t * 1.4 + i * 1.7) * a;
+    var one = bottlePair[i], f = BOT_F[i];
+    one.position.set(f.x, f.y, f.z);
+    /* подышка стекла: морф кожи считает кадр БЕЗ неё, поэтому стекло
+       всегда чуть больше кожи (0.94) и никогда не расходится с ней */
+    one.scale.setScalar(Math.max(0.0001, f.s * (1 + 0.012 * Math.sin(t * 3.1 + i * 2.0) * a)));
+    /* Наклона нет: кожа доли морфится по THIS ЖЕ кадру, и любой поворот
+       стекла разъехался бы с морфом щелью по кромке. Живость бутылки —
+       подышка масштаба в bottleFrames плюс качание самой доли. */
+    one.rotation.set(0, 0, 0);
   }
 }

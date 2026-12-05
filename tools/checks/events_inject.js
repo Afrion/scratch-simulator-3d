@@ -283,7 +283,14 @@
       d.ushFx(g.ushanka, 0); d.botFx(g.vodka, 0); d.apply();
       var uo = d.ushObj();
       ok(uo && uo.visible, 'rus_ushanka', uo ? (uo.visible ? 1 : 0) : 'null');
-      ok(d.kids(uo) >= 6, 'ushanka_parts', d.kids(uo));    // тулья, кант, 2 уха, клапан, звезда
+      ok(d.kids(uo) >= 6, 'ushanka_parts', d.kids(uo));    // тулья, кант, 2 уха, 2 клапана, узел
+      /* звезды на ушанке нет: красный мешок в группе шапки — 0 */
+      var redm = 0;
+      if (uo) uo.traverse(function (o) {
+        if (o.isMesh && o.material.color && o.material.color.r > 0.5 &&
+            o.material.color.g < 0.3 && o.material.color.b < 0.3) redm++;
+      });
+      ok(redm === 0, 'rus_no_star', redm);
       var bo = d.botObj();
       ok(bo && bo.visible && d.botKids() === 2, 'rus_bottles', d.botKids());
       /* видимость родителя ничего не доказывает: в r128 невидимая дочерняя
@@ -301,9 +308,22 @@
       var bp0 = bo.children[0].position, bp1 = bo.children[1].position;
       ok(bp0.x < -0.2 && bp1.x > 0.2 && Math.abs(Math.abs(bp0.x) - Math.abs(bp1.x)) < 0.15,
          'rus_bottle_place', bp0.x.toFixed(2) + '/' + bp1.x.toFixed(2));
-      /* кожа доли проседает ВНУТРЬ стекла, иначе она выпирает сквозь него */
+      /* ЯИЧКИ СТАНОВЯТСЯ БУТЫЛКАМИ, а не «бутылки растут из яичек»: кожа
+         доли уходит на профиль бутылки (bottleMorph). Доля: большая часть
+         её вершин лежит НА профиле, кожа идёт от дна (y≈−0.66) до горлышка
+         (y≈+0.5) своей бутылки, стекло почти не прорезано кожей, нормали
+         остались единичными, а ширина мешка стала меньше ширины долей. */
+      var sp0 = d.botSp(0), sp1 = d.botSp(1);
+      ok(sp0[0] > 0.6 && sp1[0] > 0.6, 'rus_lobe_bottle',
+         sp0[0].toFixed(2) + '/' + sp1[0].toFixed(2));
+      ok(sp0[2] < -0.60 && sp0[3] > 0.40 && sp1[2] < -0.60 && sp1[3] > 0.40,
+         'rus_lobe_full',
+         sp0[2].toFixed(2) + '..' + sp0[3].toFixed(2) + '/' +
+         sp1[2].toFixed(2) + '..' + sp1[3].toFixed(2));
+      ok(sp0[1] < 120 && sp1[1] < 120, 'rus_no_glass_cut', sp0[1] + '/' + sp1[1]);
+      ok(sp0[4] === 0 && sp1[4] === 0, 'rus_normals_unit', sp0[4] + '/' + sp1[4]);
       var bsk = d.bb();
-      ok(bsk[0] < bbase[0] - 0.05, 'rus_lobe_sink',
+      ok(bsk[0] < bbase[0] - 0.10, 'rus_lobe_bottle_w',
          bbase[0].toFixed(3) + '->' + bsk[0].toFixed(3));
       /* щетина под стеклом не имеет права торчать — как под джинсой и камнем */
       d.updateHair(0);
