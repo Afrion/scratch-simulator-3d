@@ -51,4 +51,23 @@ test('и сборщик, и локальный сервер читают CHEAT_E
   assert(build.indexOf('cheatEnv.resolveCheat(process.env') >= 0, 'tools/build.js не зовёт resolveCheat(process.env, …)');
   assert(serve.indexOf('cheatEnv.cheatFlag(process.env') >= 0, 'tools/serve.js не зовёт cheatFlag(process.env)');
   assert(serve.indexOf('patchCheat(') >= 0, 'tools/serve.js не подменяет режим в отдаваемой странице');
+  assert(build.indexOf('--out=') >= 0, 'tools/build.js не умеет --out=<имя>.html — отдельная чит-страница не соберётся');
+});
+
+test('публикация: CHEAT_ENABLED доходит до сборки и включает отдельную cheat.html', () => {
+  /* переменная GitHub (Variables) САМА не становится переменной окружения раннера:
+     её обязан пробросить env шага — именно на этом чит на Pages и отваливался */
+  const rel = fs.readFileSync(path.join(H.ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
+  assert(rel.indexOf('vars.CHEAT_ENABLED') >= 0,
+         'release.yml не пробрасывает vars.CHEAT_ENABLED в env шага сборки');
+  assert(rel.indexOf('--out=cheat.html') >= 0, 'release.yml не собирает чит-страницу cheat.html');
+  assert(rel.indexOf('git add -f cheat.html') >= 0, 'release.yml не публикует cheat.html на gh-pages');
+  assert(rel.indexOf('rm -f dist/cheat.html') >= 0,
+         'при CHEAT_ENABLED=false/пусто чит-страница не обязана публиковаться');
+  /* чистота боевой страницы остаётся обязательной: чит живёт ТОЛЬКО в cheat.html */
+  assert(rel.indexOf('grep -q \'"cheatPanel":true\' dist/index.html') >= 0,
+         'из release.yml пропал гард, что в index.html чит выключен');
+  const ci = fs.readFileSync(path.join(H.ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
+  assert(ci.indexOf('node tools/build.js --out=cheat.html') >= 0,
+         'ci.yml не проверяет, что CHEAT_ENABLED действительно включает cheat.html');
 });

@@ -10,6 +10,11 @@ name: Release
 # лидеров — панель пишет, что адреса не заполнены):
 #   SUPABASE_URL       — https://<проект>.supabase.co
 #   SUPABASE_ANON_KEY  — публичный anon key (он и так в коде страницы)
+#
+# Переменная (Settings → Secrets and variables → Actions → Variables):
+#   CHEAT_ENABLED      — true добавляет на Pages отдельную страницу cheat.html
+#                        с включённой чит-панелью; index.html остаётся чистым.
+#                        В env раннера переменные попадают ТОЛЬКО через env: шага.
 
 on:
   push:
@@ -92,6 +97,31 @@ jobs:
           fi
           echo "debug hooks: off, cheatPanel: off"
 
+      # Чит-страница для отладки в боевом окружении: ОТДЕЛЬНЫЙ файл cheat.html,
+      # его включает repository-переменная Settings → Secrets and variables →
+      # Actions → Variables → CHEAT_ENABLED=true. Переменная GitHub САМА переменной
+      # окружения раннера не становится — её обязан пробросить env: шага (именно
+      # поэтому чит раньше «не работал»). Значение читается тем же разбором, что и
+      # локально: true/1/yes/on включают панель, false/0/no/off — выключают.
+      # index.html остаётся чистым: гард выше проверяет именно его, а ссылка на
+      # cheat.html нигде не публикуется.
+      - name: Чит-страница cheat.html (по переменной CHEAT_ENABLED)
+        env:
+          # vars —repository Variables; secrets.CHEAT_ENABLED — на случай, если
+          # значение положили в Secrets: тогда оно тоже доедет до сборки
+          CHEAT_ENABLED: ${{ vars.CHEAT_ENABLED || secrets.CHEAT_ENABLED }}
+          S3D_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          S3D_SUPABASE_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          node tools/build.js --out=cheat.html
+          if grep -q '"cheatPanel":true' dist/cheat.html; then
+            echo "cheat page: ON → https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/cheat.html"
+          else
+            # CHEAT_ENABLED не задана или false — чит-страницу не публикуем
+            rm -f dist/cheat.html
+            echo "cheat page: off (CHEAT_ENABLED='${CHEAT_ENABLED}' — в Variables ожидается true)"
+          fi
+
       - name: Публикация в gh-pages
         run: |
           cd dist
@@ -102,6 +132,8 @@ jobs:
           # shot_*.png), на gh-pages им не место — публикуем саму игру и звук рядом.
           # media/ в .gitignore (весь dist/ игнорируется), поэтому нужен -f.
           git add -f index.html .nojekyll media
+          # cheat.html появляется только когда CHEAT_ENABLED=true (шаг выше)
+          if [ -f cheat.html ]; then git add -f cheat.html; fi
           git ls-files | sort | sed 's/^/  gh-pages: /'
           git commit -q -m "release ${GITHUB_SHA:0:7}"
           git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \

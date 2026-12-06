@@ -33,7 +33,8 @@ js2e_sombrero.js, js2f_costume.js, js3_scene.js, js4_game.js, js5_loop.js, js6_m
 node tools/build.js            # → dist/index.html + копия dist/media/*.m4a
 node tools/build.js --debug    # → dist/debug.html: window.__DBG, window.__GS
                                #   и runtime.debug.cheatPanel = true
-CHEAT_ENABLED=true node tools/build.js     # чит-панель включена в артефакте
+node tools/build.js --out=cheat.html   # → dist/cheat.html, index.html не трогается
+CHEAT_ENABLED=true node tools/build.js # чит-панель включена в артефакт
 pwsh: $env:CHEAT_ENABLED = 'true'; node tools/build.js
 ```
 
@@ -43,8 +44,16 @@ pwsh: $env:CHEAT_ENABLED = 'true'; node tools/build.js
 даёт отладочную сборку БЕЗ панели). Страница статическая, окружение браузера до неё
 не доезжает, поэтому значение фиксируется при СБОРКЕ; лог сборки печатает
 `cheat=on|off (CHEAT_ENABLED | --debug | config)`, чтобы источник режима было видно.
-На Pages включённая панель не уедет: `ci.yml` и `release.yml` валят шаг, если в
-`dist/index.html` есть `"cheatPanel":true`.
+На Pages включённая панель в `index.html` не уедет никогда: `ci.yml` и `release.yml`
+валят шаг, если в `dist/index.html` есть `"cheatPanel":true`. Для отладки боевой
+сборки служит **отдельная страница `cheat.html`**: `release.yml` собирает её по
+repository-переменной **Settings → Secrets and variables → Actions → Variables →
+`CHEAT_ENABLED=true`** (`node tools/build.js --out=cheat.html`) и публикует рядом с
+чистым `index.html`; при `false`/пусто файл удаляется и не публикуется. Важный нюанс:
+переменная GitHub (`vars.*` / `secrets.*`) сама переменной окружения раннера НЕ
+становится — её обязан пробросить `env:` шага, иначе режим молча остаётся выключенным.
+`ci.yml` проверяет обе половины: что `CHEAT_ENABLED=true` включает панель в
+`cheat.html` и что `dist/index.html` при этом остаётся выключенным.
 
 Сборщик печатает **ЧИСЛО СИМВОЛОВ**, а не байт: кириллица в комментариях в UTF-8 идёт
 по 2 байта. Ориентиры: `dist/index.html` ≈ 319 К символов (≈ 386 КиБ на диске),

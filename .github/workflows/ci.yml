@@ -27,17 +27,17 @@ jobs:
         with:
           node-version: '20'
 
-      # Логика проверяется без браузера и без сборки: 87 проверок за ~0.2 с вместо
+      # Логика проверяется без браузера и без сборки: 88 проверок за ~0.2 с вместо
       # ~200 с headless-прогонов, поэтому шаг стоит ПЕРЕД Chrome — сломанное правило
       # видно сразу. Числа фиксированные (как ok=210/210 в прогонах ниже): шаблон вида
       # tests=([0-9]+)/\1 принял бы и tests=0/0, то есть CI был бы зелёным, если бы
       # файл тестов вообще не загрузился. Добавили или убрали проверку — синхронно
-      # правьте это число, сводку в tools/test.js и строку «9 файлов, 87 проверок»
+      # правьте это число, сводку в tools/test.js и строку «9 файлов, 88 проверок»
       # в docs/agents/checks.md. known-bug=0 держит планку и по живым багам:
       # xfail, заявленный в EXPECTED_XFAILS, красит шаг, пока баг не починен
       # (эквивалентно --strict).
       - name: Unit — логика без браузера
-        run: node tools/test.js --expect="failed=0 known-bug=0 tests=87"
+        run: node tools/test.js --expect="failed=0 known-bug=0 tests=88"
 
       - name: Chrome
         run: |
@@ -82,6 +82,23 @@ jobs:
             echo "в боевой сборке включена чит-панель (runtime.debug.cheatPanel)"; exit 1
           fi
           echo "cheatPanel: off"
+
+      # Та же переменная, что в release.yml (Variables → CHEAT_ENABLED), обязана
+      # реально включать панель — но в ОТДЕЛЬНОЙ странице cheat.html, а не в
+      # index.html. Шаг ловит две поломки: переменная перестала доходить до
+      # сборки, и чит-сборка задела боевой артефакт.
+      - name: Чит-страница cheat.html включается CHEAT_ENABLED
+        env:
+          CHEAT_ENABLED: 'true'
+        run: |
+          node tools/build.js --out=cheat.html
+          if ! grep -q '"cheatPanel":true' dist/cheat.html; then
+            echo "CHEAT_ENABLED=true не включил панель в dist/cheat.html"; exit 1
+          fi
+          if ! grep -q '"cheatPanel":false' dist/index.html; then
+            echo "сборка cheat.html испортила боевой dist/index.html"; exit 1
+          fi
+          echo "cheat=on в cheat.html, cheat=off в index.html"
 
       - name: Smoke — боевая сборка
         run: node tools/check.js dist/index.html rel_inject.js --expect="errs=none.*canvas=1"

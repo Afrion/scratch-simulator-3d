@@ -2,6 +2,8 @@
 
       node tools/build.js            → dist/index.html   (боевая сборка)
       node tools/build.js --debug    → dist/debug.html   (с окнами __DBG / __GS)
+      node tools/build.js --out=cheat.html               → dist/cheat.html
+                                       (рядом с index.html, не трогая его)
 
    Внутри артефакта всё своё: CSS из src/hud.css, конфиг из config/. Звук едет
    РЯДОМ с страницей файлами (dist/media/*.m4a), в коде только пути — см. ниже.
@@ -22,6 +24,15 @@ const ROOT = p.join(TOOL, '..');
 const SRC = p.join(ROOT, 'src');
 const DIST = p.join(ROOT, 'dist');
 const debug = process.argv.indexOf('--debug') >= 0;
+/* --out=<имя>.html — имя файла сборки вместо dist/index.html. Нужно, чтобы
+   рядом с чистым index.html собрать отдельную чит-страницу (cheat.html) и НЕ
+   трогать боевой артефакт. Имя обязано быть простым файлом: сборщик пишет
+   только в dist/. */
+const outArg = (process.argv.filter(a => a.indexOf('--out=') === 0)[0] || '').slice(6).trim();
+const outName = outArg || (debug ? 'debug.html' : 'index.html');
+if (!/^[A-Za-z0-9._-]+\.html$/.test(outName)) {
+  throw new Error('--out= ждёт простое имя вида cheat.html, получено: ' + outName);
+}
 
 /* Порядок склейки менять нельзя: файлы сливаются в ОДИН IIFE, и переменные
    верхнего уровня (S, CFG, W, FORM, CM, WOB, TEST, AU, hairData, …) общие.
@@ -162,14 +173,14 @@ for (const tok of ['__AUDIO_', '__CFG_JSON__', '__HUD_CSS__']) {
   if (out.indexOf(tok) >= 0) throw new Error('в артефакте остался токен сборки ' + tok);
 }
 if (!fs.existsSync(DIST)) fs.mkdirSync(DIST, { recursive: true });
-const target = debug ? p.join(DIST, 'debug.html') : p.join(DIST, 'index.html');
+const target = p.join(DIST, outName);
 fs.writeFileSync(target, out);
 /* GitHub Pages: .nojekyll отключает обработку Jekyll, иначе папки вида _site и
    подчёркнутые файлы вырезаются, а сборка просто копируется как есть */
 if (!debug) fs.writeFileSync(p.join(DIST, '.nojekyll'), '');
 /* сборщик печатает ЧИСЛО СИМВОЛОВ, а не байт: кириллица в комментариях в UTF-8
    идёт по 2 байта */
-console.log((debug ? 'dist/debug.html' : 'dist/index.html') + ' written, ' + out.length + ' chars' +
+console.log('dist/' + outName + ' written, ' + out.length + ' chars' +
   ' | supabase=' + (page.runtime.leaderboard && page.runtime.leaderboard.url ? 'on' : 'off') +
   ' | cheat=' + (cheatOn ? 'on' : 'off') +
   (cheatEnv.cheatFlag(process.env) !== null ? '(CHEAT_ENABLED)' : (debug ? '(--debug)' : '(config)')) +

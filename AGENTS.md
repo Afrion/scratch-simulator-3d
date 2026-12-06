@@ -26,7 +26,9 @@
   `S3D_SUPABASE_URL`/`S3D_SUPABASE_KEY`); в игре — только `cfgGet('путь', def)`, пути
   считаются от `runtime`. Приватных ключей Supabase в исходниках нет. Чит-панель —
   переменной окружения `CHEAT_ENABLED=true|false` — она перебивает и конфиг, и `--debug`
-  (разбор `tools/cheat-env.js`, отдача без пересборки — `tools/serve.js`).
+  (разбор `tools/cheat-env.js`, отдача без пересборки — `tools/serve.js`). На Pages
+  `index.html` всегда без чита; панель публикуется отдельной страницей `cheat.html`
+  при repository-переменной Variables `CHEAT_ENABLED=true` (`--out=cheat.html`).
 - **Геометрия доли:** `buildSac()` сохраняет атрибуты `aGold`, `aPaint`/`aPaintM`,
   `aGem`/`aGemId` — на них держатся золото, маракасы и огранка. Волосы под денимом, камнем
   и бумагой этикеток прячутся в двух местах сразу: гейт `updateHair` + 4-й аргумент `applyHairFx` из
@@ -83,6 +85,7 @@
 node tools/build.js                    # dist/index.html + dist/media/ (печатает СИМВОЛЫ)
 node tools/build.js --debug            # dist/debug.html: __DBG, __GS, cheatPanel=true
 CHEAT_ENABLED=true node tools/build.js # чит-панель в артефакте; false — выключена
+node tools/build.js --out=cheat.html   # отдельная страница (index.html не трогается)
 node tools/serve.js 8731               # http://127.0.0.1:8731 — живой браузер, честный rAF
                                        # + та же CHEAT_ENABLED без пересборки страницы
 node tools/test.js                     # unit-проверки логики, без браузера
