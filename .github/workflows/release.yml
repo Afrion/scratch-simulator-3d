@@ -85,6 +85,8 @@ jobs:
           if grep -q '__DBG\|__GS' dist/index.html; then
             echo "dist/index.html содержит отладочные хуки (__DBG/__GS)"; exit 1
           fi
+          # CHEAT_ENABLED=true в секретах тоже дала бы "cheatPanel":true — на Pages
+          # чит уезжал бы вместе с игрой, поэтому проверяем факт в артефакте.
           if grep -q '"cheatPanel":true' dist/index.html; then
             echo "в боевой сборке включена чит-панель (runtime.debug.cheatPanel)"; exit 1
           fi

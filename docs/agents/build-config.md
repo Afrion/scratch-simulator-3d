@@ -33,7 +33,18 @@ js2e_sombrero.js, js2f_costume.js, js3_scene.js, js4_game.js, js5_loop.js, js6_m
 node tools/build.js            # → dist/index.html + копия dist/media/*.m4a
 node tools/build.js --debug    # → dist/debug.html: window.__DBG, window.__GS
                                #   и runtime.debug.cheatPanel = true
+CHEAT_ENABLED=true node tools/build.js     # чит-панель включена в артефакте
+pwsh: $env:CHEAT_ENABLED = 'true'; node tools/build.js
 ```
+
+`CHEAT_ENABLED` (`true/1/yes/on` или `false/0/no/off`, разбор в
+`tools/cheat-env.js`) — главный переключатель чит-панели: он перебивает и
+`config/*`, и `--debug` (то есть `CHEAT_ENABLED=false node tools/build.js --debug`
+даёт отладочную сборку БЕЗ панели). Страница статическая, окружение браузера до неё
+не доезжает, поэтому значение фиксируется при СБОРКЕ; лог сборки печатает
+`cheat=on|off (CHEAT_ENABLED | --debug | config)`, чтобы источник режима было видно.
+На Pages включённая панель не уедет: `ci.yml` и `release.yml` валят шаг, если в
+`dist/index.html` есть `"cheatPanel":true`.
 
 Сборщик печатает **ЧИСЛО СИМВОЛОВ**, а не байт: кириллица в комментариях в UTF-8 идёт
 по 2 байта. Ориентиры: `dist/index.html` ≈ 319 К символов (≈ 386 КиБ на диске),
@@ -54,7 +65,13 @@ node tools/build.js --debug    # → dist/debug.html: window.__DBG, window.__GS
 
 `tools/build.js` читает `config/default.json`, поверх накладываются переменные окружения
 `S3D_SUPABASE_URL` / `S3D_SUPABASE_KEY`, поверх — `config/local.json` (в `.gitignore`;
-образец `config/local.example.json` с пустыми `url`/`anonKey`).
+образец `config/local.example.json` с пустыми `url`/`anonKey`). Над всеми файлами —
+`CHEAT_ENABLED`: она задаёт `runtime.debug.cheatPanel` напрямую (см. «Команды»).
+
+`tools/serve.js` читает ту же переменную и подменяет `"cheatPanel":false|true` в
+ОТДАВАЕМЫХ байтах `index.html`/`debug.html`, не трогая файл на диске: панель включается
+и выключается без пересборки. Сервер слушает только `127.0.0.1`, поэтому это локальная
+отладка, а не способ протащить чит на Pages.
 
 В страницу уходит **ТОЛЬКО** `meta` + `runtime` (сборочные пути туда не едут), одним
 токеном `__CFG_JSON__`. Игра читает через `cfgGet('a.b', def)` (`js1_core.js`), пустая

@@ -24,7 +24,9 @@
   воспроизводится байт в байт; не пересобран — изменений в игре не видно.
 - **Настройки в одном месте:** `config/default.json` (+ оверрайд `config/local.json`, затем
   `S3D_SUPABASE_URL`/`S3D_SUPABASE_KEY`); в игре — только `cfgGet('путь', def)`, пути
-  считаются от `runtime`. Приватных ключей Supabase в исходниках нет.
+  считаются от `runtime`. Приватных ключей Supabase в исходниках нет. Чит-панель —
+  переменной окружения `CHEAT_ENABLED=true|false` — она перебивает и конфиг, и `--debug`
+  (разбор `tools/cheat-env.js`, отдача без пересборки — `tools/serve.js`).
 - **Геометрия доли:** `buildSac()` сохраняет атрибуты `aGold`, `aPaint`/`aPaintM`,
   `aGem`/`aGemId` — на них держатся золото, маракасы и огранка. Волосы под денимом, камнем
   и бумагой этикеток прячутся в двух местах сразу: гейт `updateHair` + 4-й аргумент `applyHairFx` из
@@ -80,9 +82,11 @@
 ```
 node tools/build.js                    # dist/index.html + dist/media/ (печатает СИМВОЛЫ)
 node tools/build.js --debug            # dist/debug.html: __DBG, __GS, cheatPanel=true
+CHEAT_ENABLED=true node tools/build.js # чит-панель в артефакте; false — выключена
+node tools/serve.js 8731               # http://127.0.0.1:8731 — живой браузер, честный rAF
+                                       # + та же CHEAT_ENABLED без пересборки страницы
 node tools/test.js                     # unit-проверки логики, без браузера
 node tools/check.js dist/debug.html <inject>.js [--budget=…] [--expect=…] [--size=1280,720]
-node tools/serve.js 8731               # http://127.0.0.1:8731 — живой браузер, честный rAF
 pwsh tools/ps1/shot.ps1 front          # кадры; shotgc.ps1 <событие>; audrun.ps1 — звук
 ```
 

@@ -11,8 +11,11 @@
       config/default.json            то, что в репозитории
       S3D_SUPABASE_URL / S3D_SUPABASE_KEY   переменные окружения (в CI — из secrets)
       config/local.json              локальный файл, в репозиторий не попадает
-   Пустой url/anonKey = таблица лидеров мягко выключена, игра работает без БД. */
+      CHEAT_ENABLED=true|false       чит-панель: перебивает и конфиг, и --debug
+   Пустой url/anonKey = таблица лидеров мягко выключена, игра работает без БД.
+   Разбор CHEAT_ENABLED — tools/cheat-env.js (тот же модуль читает tools/serve.js). */
 const fs = require('fs'), p = require('path');
+const cheatEnv = require('./cheat-env.js');
 
 const TOOL = __dirname;
 const ROOT = p.join(TOOL, '..');
@@ -67,8 +70,16 @@ const full = deepMerge(deepMerge(cfg, { runtime: env }), local || {});
 const page = { meta: (full.meta || {}), runtime: deepMerge({}, full.runtime || {}) };
 /* Чит-панель — инструмент разработки. Боевая сборка обязана строить её ВЫКЛЮЧЕННОЙ
    (иначе любой посетитель крутит очки в общей таблице лидеров), а --debug включает
-   её автоматически: возиться с config/local.json ради отладки не нужно. */
-if (debug) page.runtime.debug = deepMerge(page.runtime.debug || {}, { cheatPanel: true });
+   её автоматически: возиться с config/local.json ради отладки не нужно.
+   Переменная окружения CHEAT_ENABLED — главный переключатель: true включает панель
+   и в боевой сборке (для локальной отладки через tools/serve.js), false выключает
+   даже в --debug. Значение зашивается в артефакт: страница статическая, окружение
+   браузера ей недоступно. На Pages такой артефакт не уедет — ci.yml и release.yml
+   валят сборку, если в dist/index.html есть "cheatPanel":true. */
+const cheatWarn = cheatEnv.cheatFlagWarning(process.env);
+if (cheatWarn) console.warn('WARN: ' + cheatWarn);
+const cheatOn = cheatEnv.resolveCheat(process.env, { debug: debug, cfg: !!(page.runtime.debug && page.runtime.debug.cheatPanel) });
+page.runtime.debug = deepMerge(page.runtime.debug || {}, { cheatPanel: cheatOn });
 
 /* ---------------- исходники ---------------- */
 const headRaw = fs.readFileSync(p.join(SRC, 'shell_head.html'), 'utf8');
@@ -160,5 +171,7 @@ if (!debug) fs.writeFileSync(p.join(DIST, '.nojekyll'), '');
    идёт по 2 байта */
 console.log((debug ? 'dist/debug.html' : 'dist/index.html') + ' written, ' + out.length + ' chars' +
   ' | supabase=' + (page.runtime.leaderboard && page.runtime.leaderboard.url ? 'on' : 'off') +
+  ' | cheat=' + (cheatOn ? 'on' : 'off') +
+  (cheatEnv.cheatFlag(process.env) !== null ? '(CHEAT_ENABLED)' : (debug ? '(--debug)' : '(config)')) +
   ' | audio=' + (audioInline ? 'inline' : 'files:' + audioDir + '/') + mediaLog.join(' ') +
   ' | ver=' + ((full.meta && full.meta.version) || '?'));

@@ -44,7 +44,18 @@ node tools/serve.js 8731     # → http://127.0.0.1:8731
 2. `config/local.json` — локальные значения, в `.gitignore` (образец —
    `config/local.example.json`);
 3. переменные окружения `S3D_SUPABASE_URL` и `S3D_SUPABASE_KEY` — их же подставляет
-   Actions из секретов `SUPABASE_URL` и `SUPABASE_ANON_KEY`.
+   Actions из секретов `SUPABASE_URL` и `SUPABASE_ANON_KEY`;
+4. переменная окружения `CHEAT_ENABLED=true|false` — над всеми файлами: включает или
+   выключает чит-панель (секрет `c-h-e-a-t` в игре).
+
+```
+CHEAT_ENABLED=true node tools/build.js      # панель зашита в dist/index.html
+$env:CHEAT_ENABLED = 'true'; node tools/serve.js 8731   # то же без пересборки
+```
+
+Страница статическая, поэтому переменную читают инструменты сборки и локального сервера,
+а игра в момент нажатия клавиш секрета смотрит `runtime.debug.cheatPanel`. Выключенная
+панель в боевом артефакте — отдельная проверка CI и релиза.
 
 В самой игре настройки читаются только через `cfgGet('путь', значение)`. Публичный anon key
 Supabase и так виден в коде страницы; приватных ключей в исходниках нет.

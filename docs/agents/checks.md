@@ -13,9 +13,10 @@
 node tools/test.js
 ```
 
-Ожидается: `== passed=81 failed=0 known-bug=0 tests=81` (живых xfail сейчас нет,
-`EXPECTED_XFAILS` в `tools/test.js` пуст; `tests/*.test.js` — 8 файлов, 81 проверка:
-конфиг, `cfgGet`, границы и шансы девяти событий (`tests/events.test.js`, вместе с
+Ожидается: `== passed=87 failed=0 known-bug=0 tests=87` (живых xfail сейчас нет,
+`EXPECTED_XFAILS` в `tools/test.js` пуст; `tests/*.test.js` — 9 файлов, 87 проверок:
+конфиг и гейт чит-панели (`tests/config.test.js`, `tests/cheat_env.test.js` — разбор
+`CHEAT_ENABLED`), границы и шансы девяти событий (`tests/events.test.js`, вместе с
 костюмами и формой), формулы очков, имя/кука/чистка, золотая маска,
 форма, рекорд из базы `tests/best.test.js`, смоук загрузчика `tests/loader.test.js`).
 
@@ -24,7 +25,7 @@ node tools/test.js
 - stale-xfail (такой тест вдруг прошёл) роняет прогон с кодом 1: значит баг починили и
   xfail надо перевести в обычное утверждение. `--strict` красит прогон даже при живых
   xfail — чтобы баги не забывались.
-- В CI это ПЕРВЫЙ шаг: `node tools/test.js --expect="failed=0 known-bug=0 tests=81"`.
+- В CI это ПЕРВЫЙ шаг: `node tools/test.js --expect="failed=0 known-bug=0 tests=87"`.
   Добавил или убрал проверку — **синхронно правь число в `ci.yml`** (в `AGENTS.md`
   это число больше не дублируется).
 - `loader.test.js` держит ожидаемую строку порядка склейки; при изменении массива
@@ -82,7 +83,7 @@ node tools/check.js dist/debug.html clips_inject.js --budget=1500000 --timeout=2
 
 | прогон | `--expect` |
 |---|---|
-| `tools/test.js` | `failed=0 known-bug=0 tests=81` |
+| `tools/test.js` | `failed=0 known-bug=0 tests=87` |
 | `rel_inject.js` (боевая) | `errs=none.*canvas=1` |
 | `err_inject.js` | `nan_base=0 nan_phys=0 nan_reset=0.*errs=none` |
 | `hair_check_inject.js` | `n=265.*nan=0` |

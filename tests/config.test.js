@@ -126,10 +126,26 @@ test('чит-панель загорается только если конфи�
   eq(last, true, 'c-h-e-a-t на включённой панели срабатывает');
 });
 
+test('гейт чит-панели перечитывается на каждой клавише (значение в момент ввода c-h-e-a-t)', () => {
+  /* ровно то же поле конфигa ставит в true/false переменная CHEAT_ENABLED,
+     поэтому «текущее значение» означает: флип конфигa виден СРАЗУ, без перезагрузки */
+  const g = H.loadGame();                        /* конфиг теста: cheatPanel = true */
+  const s = g.surface;
+  eq(s.cheatEnabled(), true, 'cheatPanel=true → панель доступна');
+  s.CFG.runtime.debug.cheatPanel = false;        /* выключили «на ходу» */
+  eq(s.cheatEnabled(), false, 'cheatPanel=false → панель выключена');
+  eq(s.cheatFeed({ code: 'KeyC' }), false, 'первая клавиша секрета не принимается');
+  eq(s.cheatShow(true), false, 'панель не открывается и игра не стартует');
+  s.CFG.runtime.debug.cheatPanel = true;         /* включили обратно */
+  let last = false;
+  s.CH_SEQ.forEach(code => { last = s.cheatFeed({ code: code }); });
+  eq(last, true, 'после включения панели c-h-e-a-t снова срабатывает');
+});
+
 test('config/default.json: чит-панель выключена, границы имени и bestKey заданы', () => {
   /* проверяем НЕ только тестовый конфиг: боевой конфиг тоже часть контракта */
   const cfg = JSON.parse(fs.readFileSync(path.join(H.ROOT, 'config', 'default.json'), 'utf8'));
-  eq(cfg.runtime.debug.cheatPanel, false, 'в боевом конфиге чит-панель выключена (её включает только build --debug)');
+  eq(cfg.runtime.debug.cheatPanel, false, 'в боевом конфиге чит-панель выключена (её включает CHEAT_ENABLED или build --debug)');
   eq(typeof cfg.runtime.bestKey, 'string', 'runtime.bestKey задан');
   assert(cfg.runtime.bestKey.length > 0, 'runtime.bestKey пустой');
   eq(cfg.runtime.player.minLen, 2, 'minLen боевого конфига = нижней границе базы (schema.sql)');

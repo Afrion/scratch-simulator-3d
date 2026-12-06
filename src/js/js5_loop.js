@@ -266,8 +266,12 @@ var chBuf = [], chOpen = false, chLast = 0;
 
 /* Чит-панель — инструмент разработки, а не фича: она даёт +1000 очков и
    форсирует события, а очки уходят в общую таблицу лидеров. Поэтому панель
-   включается ТОЛЬКО если конфиг явно разрешил (runtime.debug.cheatPanel;
-   в config/default.json стоит false, --debug-сборка ставит true сама). */
+   включается ТОЛЬКО если конфиг разрешил (runtime.debug.cheatPanel):
+   в config/default.json стоит false; перебить его может переменная окружения
+   CHEAT_ENABLED — её читают tools/build.js (зашивает режим в артефакт) и
+   tools/serve.js (подменяет в отдаваемой странице без пересборки), см.
+   tools/cheat-env.js. Значение читается ЗАНОВО на каждой клавише секрета,
+   а не один раз на старте страницы. */
 function cheatEnabled() { return cfgGet('debug.cheatPanel', false) === true; }
 
 function cheatShow(on) {
