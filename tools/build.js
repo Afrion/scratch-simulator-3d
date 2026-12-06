@@ -57,12 +57,18 @@ if (process.env.S3D_SUPABASE_KEY) env.leaderboard = deepMerge(env.leaderboard ||
 const local = readJson(p.join(ROOT, 'config', 'local.json'), true);
 const full = deepMerge(deepMerge(cfg, { runtime: env }), local || {});
 
-/* В страницу уходит meta + runtime: сборочное (cdn, список звука) странице не нужно. */
-const runtime = deepMerge({ meta: (full.meta || {}) }, full.runtime || {});
+/* В страницу уходит {meta, runtime}; сборочное (cdn, список звука) странице не
+   нужно. ВЕТКУ runtime сохраняем как есть: cfgGet (js1_core) не-`meta`/не-`runtime`
+   пути считает от CFG.runtime. Раньше runtime сливали с meta в один плоский объект,
+   и в боевой странице cfgGet('debug.cheatPanel'), cfgGet('player.cookie'),
+   cfgGet('bestKey') промахивались в запасные значения кода, а оверрайд из
+   config/local.json молча игнорировался — из-за этого в --debug-сборке не
+   загоралась чит-панель (конфиг говорил «true», игра его не видела). */
+const page = { meta: (full.meta || {}), runtime: deepMerge({}, full.runtime || {}) };
 /* Чит-панель — инструмент разработки. Боевая сборка обязана строить её ВЫКЛЮЧЕННОЙ
    (иначе любой посетитель крутит очки в общей таблице лидеров), а --debug включает
    её автоматически: возиться с config/local.json ради отладки не нужно. */
-if (debug) runtime.debug = deepMerge(runtime.debug || {}, { cheatPanel: true });
+if (debug) page.runtime.debug = deepMerge(page.runtime.debug || {}, { cheatPanel: true });
 
 /* ---------------- исходники ---------------- */
 const headRaw = fs.readFileSync(p.join(SRC, 'shell_head.html'), 'utf8');
@@ -77,7 +83,11 @@ let js = files.map(f => {
 
 /* ---------------- конфиг в код ---------------- */
 if (js.indexOf('__CFG_JSON__') < 0) throw new Error('в исходниках нет токена конфига __CFG_JSON__');
-js = js.split('__CFG_JSON__').join(JSON.stringify(runtime));
+const pageJson = JSON.stringify(page);
+/* Страховка от прежней плоской формы: без ветки runtime cfgGet в странице считает
+   все пути от {} и игра живёт на запасных значениях кода. */
+if (!JSON.parse(pageJson).runtime) throw new Error('в конфиг страницы не попала ветка runtime');
+js = js.split('__CFG_JSON__').join(pageJson);
 
 /* ---------------- звук ----------------
    Звук НЕ вшивается в страницу: файлы уходят рядом, в dist/<build.audioDir>/
@@ -149,6 +159,6 @@ if (!debug) fs.writeFileSync(p.join(DIST, '.nojekyll'), '');
 /* сборщик печатает ЧИСЛО СИМВОЛОВ, а не байт: кириллица в комментариях в UTF-8
    идёт по 2 байта */
 console.log((debug ? 'dist/debug.html' : 'dist/index.html') + ' written, ' + out.length + ' chars' +
-  ' | supabase=' + (runtime.leaderboard && runtime.leaderboard.url ? 'on' : 'off') +
+  ' | supabase=' + (page.runtime.leaderboard && page.runtime.leaderboard.url ? 'on' : 'off') +
   ' | audio=' + (audioInline ? 'inline' : 'files:' + audioDir + '/') + mediaLog.join(' ') +
   ' | ver=' + ((full.meta && full.meta.version) || '?'));

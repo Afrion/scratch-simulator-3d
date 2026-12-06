@@ -80,7 +80,7 @@ node tools/build.js --debug    # → dist/debug.html: window.__DBG, window.__GS
 ## Голоса: файлы или base64
 
 Список файлов берётся из `build.audio` в конфиге (`[{key:'IGOR', file:'igor.m4a'}, …]`;
-сейчас шесть дорожек — `IGOR`, `MEX`, `JEW`, `RUS` (`moskau.m4a`), `NEG` (`rap.m4a`),
+сейчас шесть дорожек — `IGOR`, `MEX`, `JEW`, `RUS` (`mylife.m4a`), `NEG` (`rap.m4a`),
 `CHN` (`chinese.m4a`), всего 1,71 МБ).
 
 - По умолчанию (`build.audioInline: false`, `build.audioDir: "media"`) сборщик
