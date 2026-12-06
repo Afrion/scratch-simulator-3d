@@ -306,14 +306,19 @@
          rgb 0..48, то есть средний тон около 25 из 255. */
       var tone = d.furTone();
       ok(tone >= 0 && tone < 46, 'ushanka_dark', tone.toFixed(1));
-      var clo = -1;
+      /* Вся шапка — мех: мешей БЕЗ ворсовой текстуры (ткань, пуговицы,
+         держалки) быть не должно, и множитель цвета обязан быть тёмным:
+         «почти чёрная» меряется и по текстуре (furTone), и по материалу. */
+      var nomap = 0, clo = 0;
       if (uo) uo.traverse(function (o) {
-        if (o.isMesh && !o.material.map && o.material.color) {
+        if (!o.isMesh) return;
+        if (!o.material.map) nomap++;
+        if (o.material.color) {
           var lt = (o.material.color.r + o.material.color.g + o.material.color.b) / 3;
-          if (clo < 0 || lt > clo) clo = lt;
+          if (lt > clo) clo = lt;
         }
       });
-      ok(clo > 0 && clo < 0.16, 'ushanka_dark_cloth', clo.toFixed(3));
+      ok(nomap === 0 && clo > 0 && clo < 0.30, 'ushanka_fur_only', nomap + '/' + clo.toFixed(3));
       /* ФОРМА ПО ФОТО. Силуэт снят с самих снимков (карта тёмных пятен, клетка
          27 px): ushanka_front.jpg — пояс 648 px шириной, уши свисают до строки
          r34, всего ~918 px высоты → 0.68; ushanka_side.jpg — 0.76. Ушанка с

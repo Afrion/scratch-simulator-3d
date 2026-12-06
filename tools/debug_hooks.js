@@ -131,9 +131,20 @@
         }
         return m;
       }
+      /* Самая широкая линия кожи: именно здесь околыш обязан сидеть на теле,
+         выше шапка имеет СВОЮ форму (купол над макушкой) и зазор там нормален. */
+      var jW = 0, rW = -1;
+      for (j = 0; j < NR; j++) {
+        for (k = 0; k < NA; k++) if (g[j * NA + k] > rW) { rW = g[j * NA + k]; jW = j; }
+      }
+      var wyY = Y0 + (jW + 0.5) * DY;
       var p, v, bad = 0, gap = 0, deep = 0, nearG = 9;
       for (q = 0; q < parts.length; q++) {
         var band = parts[q];
+        /* Зазор и «касание» меряем только по околышу ('fur'): клапаны-уши
+          по своей природе свешиваются ниже тела и висят в воздухе — это не
+          отрыв шапки. Прорези и глубину считает по всем деталям. */
+        var isBand = band.name === 'fur';
         p = band.geometry.attributes.position;
         v = new THREE.Vector3();
         band.updateMatrixWorld(true);
@@ -148,7 +159,7 @@
           var mx = near(j, k);
           if (mx < 0) continue;
           if (r < mx) { bad++; if (mx - r > deep) deep = mx - r; }
-          else {
+          else if (isBand && v.y <= wyY + 0.25) {
             if (r - mx > gap) gap = r - mx;
             if (r - mx < nearG) nearG = r - mx;
           }

@@ -43,286 +43,237 @@ function furTexture() {
   return tex;
 }
 
-/* Ушанка. Пропорции сняты меркой с ushanka_front.jpg и ushanka_side.jpg
-   (3D-модель не грузим): самое широкое место 632 px против 394 px высоты —
-   широкая низкая шапка с толстым меховым поясом; максимум радиуса на трети
-   высоты снизу, выше суконная тулья сходит куполом (0.94 → 0.78 → 0.53).
+/* УШАНКА — собрана заново, с нуля; прежние константы, профили и замеры выброшены.
 
-   КАК ИМЕННО ОНА НАДЕТА. Прежний вариант брал радиус пояса ТОЛЬКО с кожи и
-   ставил низ меха на y = −0.40, то есть ровно на самую широкую линию тела
-   (замер живого силуэта: 0.72…0.73 вбок на y = −0.33…−0.49). Шапка обнимала
-   яички и читалась меховым воротником, а не шляпой сверху. Теперь у шапки есть
-   СОБСТВЕННЫЙ силуэт (USH_SIDE / USH_FB × USH_PROF), а замер кожи только не
-   даёт ей провалиться внутрь: r = max(свой профиль, кожа + запас). Низ пояса
-   поднят на y = −0.10 — ВЫШЕ широкой линии (−0.33), поэтому яички видны
-   целиком, а купол стоит над ними и сужается к шее. Передний край пояса
-   приподнят, зад опущен (USH_DIP × cos азимута) — так шапка сидит на теле, а
-   не висит ровным цилиндром. */
-var USH_Y0 = -0.10;               // низ меха: выше самой широкой линии тела (−0.33)
-var USH_Y1 = 0.34;                // верх меха, от него вверх идёт суконный купол
-var USH_TOP = 1.12;               // верх купла: ЗАМЕР ПО ПИКСЕЛЯМ (кадр-маркер: мех
-                                  // пурпуром, кожа голубым) показал, что при 0.90 купол
-                                  // тела (его верх +1.02) вылезал из шапки на 25 px —
-                                  // шапка сидела ободком, а не была надета сверху
-var USH_SIDE = 0.80;              // полуширина шапки вбок: по фото шапка шире тела
-var USH_FB = 0.66;                // полуось вперёд/назад: ушанка глубже, чем «юбка»
-var USH_K = 1.06;                 // мех лежит ПОВЕРХ кожи: 6% + USH_PAD
-var USH_PAD = 0.068;              // и ещё запас: кожа под шапкой живая — при тряске и провисании
-                                  // провисании мошонка выдаётся назад на 4 см дальше базовой меры
-var USH_NA = 48;                  // азимутов пояса
-var USH_NR = 6;                   // рядов пояса по высоте
-var USH_PROF = [0.95, 1.00, 1.03, 1.01, 0.96, 0.88, 0.79];  // профиль высоты: максимум на трети снизу
-var USH_WAVE = 0.045;             // сборки меха: четыре складки по кругу
-var USH_DIP = 0.05;               // край пояса: перед выше, зад опущен (× cos азимута)
-var USH_TAPER = 0.34;             // сужение тульи от верха меха к макушке
-var USH_TILT = 0.02;              // люфт: пояс обнимает тело, большой люфт врезается в кожу
+   ФОРМА БЕРЁТСЯ ИЗ САМОЙ ШАПКИ, а не из тела. Ушанка — это меховой околыш
+   (низкий цилиндр с бочком, снизу подвёрнутый валок), внутрь которого утоплена
+   меховая же макушка, плюс два клапана, свешенных вниз по бокам. Всё сшито из
+   ОДНОГО меха: ни ткани, ни пуговиц, ни держалок, ни звёзд. Мошонка для шапки —
+   только препятствие: там, где кожа выпирает, радиус ряда поднимаем над ней с
+   запасом, и нигде больше шапка под тело не подстраивается.
 
-/* УШИ — то, что делает шапку ушанкой. Карта силуэта ushanka_front.jpg (клетка
-   27 px): меховой пояс — 12 рядов при 24 клетках (648 px) ширины, а клапана
-   свисают до строки r34: всего ~918 px высоты на 648 ширины, т. е. ушанка с
-   опущенными ушами ВЫШЕ, чем шире (0.68; на ushanka_side.jpg 0.76). До этого у
-   нас были пояс + купол, силуэт 1.30 — это ободок, а не ушанка. */
-var USH_FA = 0.50;                // полуширина уха по азимуту (29°)
-var USH_FY = -0.55;               // низ уха: ниже широкой линии тела (−0.44), но
-                                  // выше верхнего края наклейки — иначе ухо закрывает «ВОДКА»
-var USH_FROUND = 0.10;            // закругление низа: края клапана выше середины
-var USH_FN = 10, USH_FAZ = 14;    // сетка уха: рядов × азимутов
+   ПОСАДКА. Нижний край меха лежит ВЫШЕ самой широкой линии тела (живой силуэт:
+   |x| = 0.72…0.73 на y = −0.33…−0.49), поэтому яички видны целиком, а шапка
+   стоит сверху и накрывает купол тела своим верхом (1.29 против 1.02). По бокам
+   ниже околыша свешены клапаны — без них это ободок, а не ушанка. */
 
-/* Таблица кожи: максимум радиуса от вертикальной оси по азимуту × ярус высоты
-   (шаг 0.05), снятый с базовой кожи (wobBase). Нужна, потому что радиус пояса
-   теперь спрашивается на РАЗНЫХ высотах для разных азимутов: низ пояса наклонён. */
+var USH_SEAT = -0.14;               // низ меха: выше широкой линии тела
+var USH_H = 1.30;                   // высота околыша: верх шва у y = 1.16
+var USH_RX = 0.80;                  // полуось шапки вбок
+var USH_RZ = 0.64;                  // полуось вперёд/назад: тело в плане уже вбок
+/* профиль ряда снизу вверх: подвёрнутый валок, бочок на трети высоты, потом
+   схождение к шву макушки. Множитель к полуоси, рядов — USH_NR + 1 */
+var USH_BPROF = [0.86, 1.00, 1.04, 1.02, 0.96, 0.88, 0.82];
+var USH_NA = 56;                    // азимутов околыша
+var USH_NR = 6;                     // шагов между профильными рядами
+var USH_WAVE = 0.036;               // сборки меха: пять складок, только НАРУЖУ
+var USH_CLEAR = 0.055;              // запас меха над кожей: кожа живая, дышит и провисает
+var USH_CROWNH = 0.13;              // подъём макушки над швом околыша
+var USH_TILT = 0.02;                // люфт при надевании: больше — врежется в кожу
+
+/* КЛАПАНЫ-УШИ. Окно по азимуту вокруг боков (±90°), свисают от шва макушки
+   вниз, низ закруглён (края выше середины), книзу клапан чуть уже. Низ на
+   −0.55: ниже широкой линии тела, но выше букв на наклейке «ВОДКА» — иначе ухо
+   ляжет поперёк слова. */
+var USH_EAZ = Math.PI * 0.5;        // центр окна клапана (бок)
+var USH_EHW = 0.50;                 // полуширина окна (29°)
+var USH_EY0 = 0.70;                 // верх клапана: у шва макушки
+var USH_EY1 = -0.55;                // низ клапана
+var USH_ELOFF = 0.10;               // закругление низа: края клапана выше середины
+var USH_EN = 12, USH_ENA = 16;      // сетка клапана: рядов × азимутов
+
+/* КОЖА КАК ПРЕПЯТСТВИЕ: максимум радиуса от вертикальной оси по азимуту ×
+   ярусу высоты (шаг 0.05), снят с базовой кожи wobBase. Нужен, потому что ряды
+   околыша и клапанов спрашивают радиус на РАЗНЫХ высотах. */
 var USH_TAB = null;
-var USH_YB0 = -0.95, USH_DY = 0.05, USH_NYB = 45;   // ярусы −0.95…+1.25: вниз до низа ушей
+var USH_TB0 = -1.00, USH_TDY = 0.05, USH_TNY = 45, USH_TNA = 48;
+
 function ushSkinTab() {
   if (USH_TAB) return USH_TAB;
   if (!wobBase) return null;
-  var P = wobBase, n = P.length / 3, g = [], i, k, j, q;
-  for (j = 0; j < USH_NYB; j++) {
-    var row0 = [];
-    for (k = 0; k < USH_NA; k++) row0.push(-1);
-    g.push(row0);
+  var P = wobBase, n = P.length / 3, g = [], j, k, i, b, row;
+  for (j = 0; j < USH_TNY; j++) {
+    row = [];
+    for (k = 0; k < USH_TNA; k++) row.push(-1);
+    g.push(row);
   }
   for (i = 0; i < n; i++) {
     var x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
-    var b = Math.floor((y - USH_YB0) / USH_DY);
-    if (b < 0 || b >= USH_NYB) continue;
+    b = Math.floor((y - USH_TB0) / USH_TDY);
+    if (b < 0 || b >= USH_TNY) continue;
     var a = Math.atan2(x, z);
     if (a < 0) a += 2 * Math.PI;
-    k = Math.floor(a / (2 * Math.PI) * USH_NA); if (k >= USH_NA) k = USH_NA - 1;
+    k = Math.floor(a / (2 * Math.PI) * USH_TNA);
+    if (k >= USH_TNA) k = USH_TNA - 1;
     var r = Math.sqrt(x * x + z * z);
     if (r > g[b][k]) g[b][k] = r;
   }
-  /* Пустые клетки (напротив впадины между долей кожа этой высоты не проходит)
-     заполняют соседи, иначе в поясе будут дырки. */
-  for (q = 0; q < 4; q++) {
-    var moved = 0;
-    for (j = 0; j < USH_NYB; j++) {
-      for (k = 0; k < USH_NA; k++) {
+  /* пустые клетки (шейка, лощина между долями) тянем из соседних ячеек */
+  for (var pass = 0; pass < 3; pass++) {
+    for (j = 0; j < USH_TNY; j++) {
+      for (k = 0; k < USH_TNA; k++) {
         if (g[j][k] >= 0) continue;
-        var sum = 0, cnt = 0, dl, dk;
-        for (dl = -1; dl <= 1; dl++) {
-          var rw = g[j + dl];
-          if (!rw) continue;
+        var best = -1, dj, dk, jj, v;
+        for (dj = -1; dj <= 1; dj++) {
+          jj = j + dj;
+          if (jj < 0 || jj >= USH_TNY) continue;
           for (dk = -1; dk <= 1; dk++) {
-            var v0 = rw[(k + dk + USH_NA) % USH_NA];
-            if (v0 >= 0) { sum += v0; cnt++; }
+            v = g[jj][(k + dk + USH_TNA) % USH_TNA];
+            if (v > best) best = v;
           }
         }
-        if (cnt) { g[j][k] = sum / cnt; moved++; }
+        g[j][k] = best;
       }
     }
-    if (!moved) break;
   }
-  for (j = 0; j < USH_NYB; j++) for (k = 0; k < USH_NA; k++) if (g[j][k] < 0.18) g[j][k] = 0.18;
+  for (j = 0; j < USH_TNY; j++) for (k = 0; k < USH_TNA; k++) if (g[j][k] < 0.18) g[j][k] = 0.18;
   USH_TAB = g;
   return g;
 }
 
-/* Радиус кожи на азимуте a и высоте y: максимум по трём азимутам и по трём
-   ярусам вокруг — ряд пояса обязан перекрывать выпуклость соседнего среза. */
+/* Радиус кожи на высоте y и азимуте a — максимум по трём соседним ярусам и
+   трём азимутам (консервативно: шапка не должна резать нигде вокруг точки).
+   Азимут приводим к 0…2π: левый клапан ходит по отрицательным азимутам, и без
+   приводки он мерил бы кожу спереди. −1, если кожи на этой высоте нет. */
 function ushSkinAt(y, a) {
   var g = ushSkinTab();
   if (!g) return -1;
-  var b = Math.round((y - USH_YB0) / USH_DY);
-  /* азимут приводим к 0…2π: левое ухо ходит по отрицательным азимутам, и без
-     этого оно меряло бы кожу спереди (k < 0 → 0) и врезалось в тело */
   a = a - Math.floor(a / (2 * Math.PI)) * 2 * Math.PI;
-  var k = Math.floor(a / (2 * Math.PI) * USH_NA);
-  if (k < 0) k = 0;
-  if (k >= USH_NA) k = USH_NA - 1;
-  var m = -1, db, dk;
-  for (db = -1; db <= 1; db++) {
-    var row = g[b + db];
-    if (!row) continue;
+  var b = Math.round((y - USH_TB0) / USH_TDY);
+  if (b < 0 || b >= USH_TNY) return -1;
+  var k = Math.floor(a / (2 * Math.PI) * USH_TNA);
+  if (k >= USH_TNA) k = USH_TNA - 1;
+  var best = -1, dj, dk, bb, row, v;
+  for (dj = -1; dj <= 1; dj++) {
+    bb = b + dj;
+    if (bb < 0 || bb >= USH_TNY) continue;
+    row = g[bb];
     for (dk = -1; dk <= 1; dk++) {
-      var v = row[(k + dk + USH_NA) % USH_NA];
-      if (v > m) m = v;
+      v = row[(k + dk + USH_TNA) % USH_TNA];
+      if (v > best) best = v;
     }
   }
-  return m;
+  return best;
 }
 
-/* Поверхность вращения по готовым рядам радиусов и высот: сетка az × row,
-   ряды высот дают поясу наклонный край (спереди выше, сзади ниже), UV штатные
-   (u — азимут, v — высота), нормали после сборки. */
-function ushSweep(rings, ygrid) {
-  var cols = USH_NA + 1, rows = rings.length;
-  var pos = [], uvs = [], idx = [], i, j;
-  for (j = 0; j < rows; j++) {
-    for (i = 0; i <= USH_NA; i++) {
-      var a = i / USH_NA * 2 * Math.PI;
-      var r = rings[j][i % USH_NA];
-      pos.push(r * Math.sin(a), ygrid[j][i % USH_NA], r * Math.cos(a));
-      uvs.push(i / USH_NA, j / (rows - 1));
-    }
-  }
-  for (j = 0; j < rows - 1; j++) {
-    for (i = 0; i < USH_NA; i++) {
-      var A = j * cols + i, B = A + 1, C = A + cols, D = C + 1;
-      idx.push(A, C, B, B, C, D);
-    }
-  }
-  var geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  return geo;
+/* Полуось шапки на азимуте a: вбок RX, вперёд/назад RZ (тело в плане — овал). */
+function ushOval(a) {
+  var s = Math.sin(a), c = Math.cos(a);
+  return Math.sqrt(USH_RX * USH_RX * s * s + USH_RZ * USH_RZ * c * c);
 }
 
-/* Ухо: полоса меха от нижнего края пояса вниз по коже. Ряды идут сверху вниз,
-   поэтому порядок обхода обратный ushSweep; знак нормалей всё равно проверяем
-   по радиусу и разворачиваем, если смотрят внутрь. */
+/* Множитель профиля околыша на доле высоты v (0 низ, 1 верх). */
+function ushProf(v) {
+  return USH_BPROF[Math.max(0, Math.min(USH_NR, Math.round(v * USH_NR)))];
+}
+
+/* ushGrid(na, nr, at) — сетка «азимут × ряд»: at(fu, fv) отдаёт [азимут, y,
+   радиус]. Обход (a0, b1, b0) подобран так, что при pos = (r·sin a, y, r·cos a)
+   нормали смотрят НАРУЖУ. UV: u вдоль азимута, v вдоль высоты — ворс текстуры
+   идёт поперёк околыша, как у настоящей шапки. */
+function ushGrid(na, nr, at) {
+  var pos = [], uvs = [], idx = [], i, j, p, c = na + 1;
+  for (j = 0; j <= nr; j++) {
+    for (i = 0; i <= na; i++) {
+      p = at(i / na, j / nr);
+      pos.push(p[2] * Math.sin(p[0]), p[1], p[2] * Math.cos(p[0]));
+      uvs.push(i / na, j / nr);
+    }
+  }
+  for (j = 0; j < nr; j++) {
+    for (i = 0; i < na; i++) {
+      var a0 = j * c + i, a1 = a0 + 1, b0 = a0 + c, b1 = b0 + 1;
+      idx.push(a0, b1, b0, a0, a1, b1);
+    }
+  }
+  var g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/* Околыш: свой овал × свой профиль; где кожа выпирает сильнее — поднимаем ряд
+   над кожей с запасом. Гофр заводим в сами позиции, чтобы складки попали и в
+   нормали (computeVertexNormals), а не только в силуэт. */
+function ushBandGeo() {
+  return ushGrid(USH_NA, USH_NR, function (fu, fv) {
+    var a = fu * 2 * Math.PI;
+    var y = USH_SEAT + USH_H * fv;
+    var r = ushOval(a) * ushProf(fv);
+    var sk = ushSkinAt(y, a);
+    if (sk >= 0 && sk + USH_CLEAR > r) r = sk + USH_CLEAR;
+    r *= 1 + USH_WAVE * (0.5 + 0.5 * Math.cos(5 * a));
+    return [a, y, r];
+  });
+}
+
+/* Макушка: четверть эллипса от верхнего ряда околыша к оси. Тот же мех, только
+   темнее — у целиковой меховой шапки верхний шов читается более плотным ворсом,
+   и именно это даёт ощущение «шапка круглая», а не «труба». */
+function ushCrownGeo() {
+  return ushGrid(USH_NA, 10, function (fu, fv) {
+    var a = fu * 2 * Math.PI;
+    var r = ushOval(a) * USH_BPROF[USH_NR] * Math.cos(fv * Math.PI * 0.5);
+    var y = USH_SEAT + USH_H + USH_CROWNH * Math.sin(fv * Math.PI * 0.5);
+    var sk = ushSkinAt(y, a);
+    if (sk >= 0 && sk + USH_CLEAR > r) r = sk + USH_CLEAR;
+    r *= 1 + USH_WAVE * 0.5 * (0.5 + 0.5 * Math.cos(5 * a));
+    return [a, y, Math.max(0, r)];
+  });
+}
+
+/* Клапан-ухо: полоса меха, приложенная к боку шапки и свешенная вниз. Её
+   радиус — поверхность самой шапки плюс толщина меха (пока околыш есть), а
+   ниже низа околыша — кожа с запасом, чтобы клапан не провалился в тело.
+   sgn = −1 зеркалит клапан на левый бок, там обход треугольников обратный,
+   поэтому мех для клапанов двусторонний. */
 function ushFlapGeo(sgn) {
-  var a0 = sgn * Math.PI * 0.5;
-  var pos = [], uvs = [], idx = [], cols = USH_FAZ + 1, i, j;
-  for (j = 0; j <= USH_FN; j++) {
-    var t = j / USH_FN, hw = USH_FA * (1 - 0.14 * t);
-    for (i = 0; i <= USH_FAZ; i++) {
-      var a = a0 - hw + 2 * hw * i / USH_FAZ;
-      var yTop = USH_Y0 + USH_DIP * Math.cos(a);
-      var d = Math.abs(a - a0) / USH_FA;
-      var yBot = USH_FY + USH_FROUND * d * d;
-      var y = yTop + (yBot - yTop) * t;
-      var sk = ushSkinAt(y, a), r = 0.34;
-      if (sk >= 0 && sk * USH_K + USH_PAD > r) r = sk * USH_K + USH_PAD;
-      r *= 1 + USH_WAVE * (0.5 + 0.5 * Math.cos(4 * a));
-      pos.push(r * Math.sin(a), y, r * Math.cos(a));
-      uvs.push(i / USH_FAZ, t);
+  return ushGrid(USH_ENA, USH_EN, function (fu, fv) {
+    var hw = USH_EHW * (1 - 0.16 * fv);
+    var a = sgn * (USH_EAZ - hw + 2 * hw * fu);
+    var d = Math.abs(fu - 0.5) * 2;
+    var yBot = USH_EY1 + USH_ELOFF * d * d;
+    var y = USH_EY0 + (yBot - USH_EY0) * fv;
+    var r = 0.34;
+    var sk = ushSkinAt(y, a);
+    if (sk >= 0 && sk + USH_CLEAR > r) r = sk + USH_CLEAR;
+    if (y >= USH_SEAT) {
+      var own = ushOval(a) * ushProf((y - USH_SEAT) / USH_H) + 0.030;
+      if (own > r) r = own;
     }
-  }
-  for (j = 0; j < USH_FN; j++) {
-    for (i = 0; i < USH_FAZ; i++) {
-      var A = j * cols + i, B = A + 1, C = A + cols, D = C + 1;
-      idx.push(A, B, C, B, D, C);
-    }
-  }
-  var geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  var nr = geo.attributes.normal, pr = geo.attributes.position, s2 = 0;
-  for (i = 0; i < nr.count; i++) s2 += nr.getX(i) * pr.getX(i) + nr.getZ(i) * pr.getZ(i);
-  if (s2 < 0) {
-    for (i = 0; i < nr.count; i++) {
-      nr.setX(i, -nr.getX(i)); nr.setY(i, -nr.getY(i)); nr.setZ(i, -nr.getZ(i));
-    }
-  }
-  return geo;
+    r *= 1 + USH_WAVE * (0.5 + 0.5 * Math.cos(5 * a));
+    return [a, y, r];
+  });
 }
 
 function buildUshanka() {
   FUR_TEX = furTexture();
-  /* Мех тёмно-коричневый, почти чёрный: тон несёт текстура (29..88), color —
-     множитель. С белым color сцена поднимала ворс до rgb 120…210 (замер кадра
-     r5_gen: 150,103,88 и 210,144,124) — шапка выглядела рыжевато-бежевой, а не
-     чёрной. color 0x6b5c50 держит ворс в 45…95, как на ushanka_front.jpg. */
+  /* Вся шапка — один мех, ПОЧТИ ЧЁРНЫЙ. Тон несёт furTexture (мазки 29..88),
+     color — только множитель: с белым color сцена поднимала ворс до rgb 120…210,
+     и шапка выглядела бежевой. 0x54483f держит ворс в ~35…75. */
   var fur = new THREE.MeshStandardMaterial({
-    color: 0x6b5c50, roughness: 0.97, metalness: 0.0,
-    map: FUR_TEX, bumpMap: FUR_TEX, bumpScale: 0.030
+    color: 0x54483f, roughness: 0.97, metalness: 0.0,
+    map: FUR_TEX, bumpMap: FUR_TEX, bumpScale: 0.055, side: THREE.DoubleSide
   });
-  /* Тулья — сукно, не мех: тот же тон, но без ворсовых мазков, иначе вся
-     шапка читается одним пушистым комом и форма не читается вовсе. */
-  var cloth = new THREE.MeshStandardMaterial({
-    color: 0x241a13, roughness: 0.86, metalness: 0.0,
-    bumpMap: FUR_TEX, bumpScale: 0.010
+  var furTop = new THREE.MeshStandardMaterial({
+    color: 0x3d342c, roughness: 0.95, metalness: 0.0,
+    map: FUR_TEX, bumpMap: FUR_TEX, bumpScale: 0.040, side: THREE.DoubleSide
   });
   ushanka = new THREE.Group();
-  /* Меховой пояс: СВОЙ профиль (овал USH_SIDE/USH_FB × USH_PROF), но не внутри
-     кожи — где тело выпирает, радиус поднимаем до замера + запас. Гофр cos 4θ
-     заводим в сами ряды, чтобы складки попали и в нормали, а не только в
-     позиции. */
-  var rings = [], ygrid = [], i, j, a, sa, ca;
-  for (j = 0; j <= USH_NR; j++) {
-    var t = j / USH_NR, yb = USH_Y0 + (USH_Y1 - USH_Y0) * t;
-    var R = [], YS = [];
-    for (i = 0; i < USH_NA; i++) {
-      a = i / USH_NA * 2 * Math.PI;
-      sa = Math.sin(a); ca = Math.cos(a);
-      var y = yb + USH_DIP * ca;                 // передний край выше, задний опущен
-      var own = Math.sqrt(USH_SIDE * USH_SIDE * sa * sa + USH_FB * USH_FB * ca * ca) * USH_PROF[j];
-      var sk = ushSkinAt(y, a), r = own;
-      if (sk >= 0 && sk * USH_K + USH_PAD > r) r = sk * USH_K + USH_PAD;
-      /* сборки ТОЛЬКО наружу (0..wave): косинус туда-сюда врезал бы складкой
-         в кожу и прорезал её на пару миллиметров. */
-      R[i] = r * (1 + USH_WAVE * (0.5 + 0.5 * Math.cos(4 * a)));
-      YS[i] = y;
-    }
-    rings.push(R);
-    ygrid.push(YS);
-  }
-  var band = new THREE.Mesh(ushSweep(rings, ygrid), fur);
+  var band = new THREE.Mesh(ushBandGeo(), fur);
   band.name = 'fur';
   ushanka.add(band);
-  /* Суконная тулья — купол над мехом, основание ровно по верхнему ряду меха:
-     свой овал тут дал бы щель во всю ширину шапки между мехом и куполом.
-     Купол сужается к макушке (USH_TAPER), но НЕ влезает в тело: ниже замера
-     кожи +3% он не опускается, иначе шея мошонки прорезала бы ткань. Наклон
-     края меха к верху купла гаснет (fall): там шапка и так обнимает шею. */
-  var cr = [], cy = [], bt = rings[USH_NR], M = 8;
-  for (j = 0; j <= M; j++) {
-    var t2 = j / M, yb2 = USH_Y1 + (USH_TOP - USH_Y1) * t2;
-    var fall = 1 - t2, clos = (j === M) ? 0.62 : (j === M - 1 ? 0.86 : 1);
-    var R2 = [], Y2 = [];
-    for (i = 0; i < USH_NA; i++) {
-      a = i / USH_NA * 2 * Math.PI;
-      var y2 = yb2 + USH_DIP * fall * Math.cos(a);
-      var r2 = bt[i] * (1 - USH_TAPER * t2) * clos;
-      var sk2 = ushSkinAt(y2, a);
-      if (sk2 >= 0) { var mn = sk2 * 1.03 + 0.02; if (r2 < mn) r2 = mn; }
-      R2[i] = r2;
-      Y2[i] = y2;
-    }
-    cr.push(R2);
-    cy.push(Y2);
-  }
-  var crown = new THREE.Mesh(ushSweep(cr, cy), cloth);
+  var crown = new THREE.Mesh(ushCrownGeo(), furTop);
   crown.name = 'crown';
   ushanka.add(crown);
-  /* Уши: меха с обеих сторон (клапан — пластина, её внутреннюю сторону видно
-     из-под пояса), вбок по азимуту ±90°, как на фото. */
-  var fmat = fur.clone();
-  fmat.side = THREE.DoubleSide;
-  var fL = new THREE.Mesh(ushFlapGeo(-1), fmat); fL.name = 'flap';
-  var fR = new THREE.Mesh(ushFlapGeo(1), fmat); fR.name = 'flap';
-  ushanka.add(fL); ushanka.add(fR);
-  /* Пуговка на макушке: на front.jpg над куполом торчит штырёк 22 px против
-     632 px ширины шапки; без него купол кажется срезанным. */
-  var knob = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.036, 0.050, 16), cloth);
-  knob.position.y = USH_TOP + 0.024;
-  ushanka.add(knob);
-  /* Держалки клапанов по бокам меха: на front.jpg это две точки на меху на
-     трети высоты; без них пояс читается просто юбкой, а не ушанкой. */
-  var kx = USH_NA >> 2, row2 = USH_NR - 1, rb = rings[row2], yb3 = ygrid[row2];
-  for (i = 0; i < 2; i++) {
-    var k = i ? kx : USH_NA - kx;
-    var btn = new THREE.Mesh(new THREE.SphereGeometry(0.030, 12, 8), cloth);
-    btn.position.set(rb[k] * Math.sin(i ? Math.PI * 0.5 : Math.PI * 1.5), yb3[k], 0);
-    ushanka.add(btn);
-  }
-  /* Лопухов и звёзд НЕТ: по фото уши убраны вверх и спрятаны в меховой пояс,
-     силуэт шапки — пояс + купол, не больше. */
+  var fL = new THREE.Mesh(ushFlapGeo(-1), fur);
+  var fR = new THREE.Mesh(ushFlapGeo(1), fur);
+  fL.name = 'flap';
+  fR.name = 'flap';
+  ushanka.add(fL);
+  ushanka.add(fR);
   ushanka.position.set(0, 0, 0);
   ushanka.scale.setScalar(0.0001);
   ushanka.visible = false;
