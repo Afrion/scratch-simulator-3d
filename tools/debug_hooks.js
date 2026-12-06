@@ -104,12 +104,13 @@
       var NA = 48, DY = 0.05, g = [], i, k, j, q;
       /* ряды сканируем по всему меху — и по поясу, и по ушам: пояс ходит вместе
          с посадкой шапки, а уши свешиваются сильно ниже его нижнего края */
-      var Y0 = 1e9, Y1 = -1e9;
+      var Y0 = 1e9, Y1 = -1e9, bandY0 = 1e9;
       for (q = 0; q < parts.length; q++) {
         parts[q].geometry.computeBoundingBox();
         var bb1 = parts[q].geometry.boundingBox;
         if (bb1.min.y < Y0) Y0 = bb1.min.y;
         if (bb1.max.y > Y1) Y1 = bb1.max.y;
+        if (parts[q].name === 'fur' && bb1.min.y < bandY0) bandY0 = bb1.min.y;
       }
       var NR = Math.ceil((Y1 - Y0) / DY) + 1;
       for (k = 0; k < NA * NR; k++) g[k] = -1;
@@ -131,13 +132,11 @@
         }
         return m;
       }
-      /* Самая широкая линия кожи: именно здесь околыш обязан сидеть на теле,
-         выше шапка имеет СВОЮ форму (купол над макушкой) и зазор там нормален. */
-      var jW = 0, rW = -1;
-      for (j = 0; j < NR; j++) {
-        for (k = 0; k < NA; k++) if (g[j * NA + k] > rW) { rW = g[j * NA + k]; jW = j; }
-      }
-      var wyY = Y0 + (jW + 0.5) * DY;
+      /* Зазор и «касание» меряем у НИЖНЕГО КРАЯ околыша: шапка сидит ВЕРХОМ —
+         как бандана (повязка 0.70) и конусная шляпа (основание 0.80) — и
+         обнимать тело обязан именно её нижний край. Выше околыш имеет свою
+         форму, и зазор там нормален. */
+      var rimY = bandY0 > 1e8 ? Y0 : bandY0;
       var p, v, bad = 0, gap = 0, deep = 0, nearG = 9;
       for (q = 0; q < parts.length; q++) {
         var band = parts[q];
@@ -159,7 +158,7 @@
           var mx = near(j, k);
           if (mx < 0) continue;
           if (r < mx) { bad++; if (mx - r > deep) deep = mx - r; }
-          else if (isBand && v.y <= wyY + 0.25) {
+          else if (isBand && v.y <= rimY + 0.30) {
             if (r - mx > gap) gap = r - mx;
             if (r - mx < nearG) nearG = r - mx;
           }
