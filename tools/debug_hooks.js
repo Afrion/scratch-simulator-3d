@@ -43,9 +43,101 @@
     vodF: function (i) { var f = VOD_F[i]; return [f.x, f.y, f.z, f.gx, f.gy, f.gz]; },
     vodK: function () {
       /* константы наклейки: проверка посадки обязана считать теми же числами,
-         что и геометрия, а не дублировать их (углы — в градусах) */
-      return [ST_K, ST_AZ[0] * 57.29578, ST_AZ[1] * 57.29578,
-              ST_EL * 57.29578, ST_W * 57.29578, ST_H * 57.29578];
+         что и геометрия, а не дублировать их. Азимуты — в ГРАДУСАХ, высота —
+         в ЮНИТАХ (ST_YC — центр листа от центра доли, ST_HY — полувысота) */
+      return [ST_LIFT, ST_AZ[0] * 57.29578, ST_AZ[1] * 57.29578,
+              ST_YC, ST_W * 57.29578, ST_HY];
+    },
+    vodGeom: function (i) {
+      /* ЛИСТ В ЮНИТАХ ПОВЕРХНОСТИ: длина средней горизонтальной строки (в неё
+         укладывается слово по ширине) и высота средней вертикальной колонки,
+         плюс габарит по осям. Нужны затем, что читабельность решает СООТНОШЕНИЕ
+         сторон листа и печати: печать 768 × 380 = 2.02, а лист квадратный — и
+         слово растягивает в столбики, просветы букв закрываются.
+         → [дугa средней строки, высота средней колонки, шир. габарита, выс. габарита] */
+      var m = labelMeshes[i];
+      if (!m || !m.geometry) return [-1, -1, -1, -1];
+      var p = m.geometry.attributes.position;
+      var na = ST_NA + 1, ne = ST_NE + 1;
+      var rowMid = ne >> 1, colMid = na >> 1, k, arc = 0, hgt = 0;
+      function dd(a, b) {
+        var dx = p.getX(a) - p.getX(b), dy = p.getY(a) - p.getY(b), dz = p.getZ(a) - p.getZ(b);
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+      }
+      for (k = 0; k < na - 1; k++) arc += dd(rowMid * na + k, rowMid * na + k + 1);
+      for (k = 0; k < ne - 1; k++) hgt += dd(colMid * na + k, colMid * na + k + 1);
+      var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (k = 0; k < p.count; k++) {
+        if (p.getX(k) < x0) x0 = p.getX(k);
+        if (p.getX(k) > x1) x1 = p.getX(k);
+        if (p.getY(k) < y0) y0 = p.getY(k);
+        if (p.getY(k) > y1) y1 = p.getY(k);
+      }
+      return [arc, hgt, x1 - x0, y1 - y0];
+    },
+    vodRest: function (i) {
+      /* ЛИСТ В ПОКОЕ: раскладка из ЗАМЕРА кожи без живых взмахов (якорь —
+         взвешенная сумма узлов wobBase плюс сохранённый сдвиг ST_REST). Это то,
+         что видит печать: читабельность «ВОДКА» решает раскладка в покое, а на
+         взмахе кожа растягивает лист — это физика, а не кривая наклейка.
+         → [дугa средней строки, высота средней колонки, шир., выс. габарита,
+            max шаг колонки, max шаг строки] */
+      var bind = ST_BIND[i], wg = ST_WG[i], rest = ST_REST[i], pol = ST_POL[i];
+      if (!bind || !wg || !rest || !wobBase || !LOBE_C) return [-1, -1, -1, -1, -1, -1];
+      var P = wobBase, cl = LOBE_C[i], n = bind.length / 3, k;
+      var X = [], Y = [], Z = [];
+      for (k = 0; k < n; k++) {
+        var o3 = k * 3, i0 = bind[o3], x, y, z;
+        if (i0 < 0) {
+          x = pol[o3] + cl.x; y = pol[o3 + 1] + cl.y; z = pol[o3 + 2] + cl.z;
+        } else {
+          var i1 = bind[o3 + 1], i2 = bind[o3 + 2];
+          var w0 = wg[o3], w1 = wg[o3 + 1], w2 = wg[o3 + 2];
+          var a0 = i0 * 3, a1 = i1 * 3, a2 = i2 * 3;
+          x = w0 * P[a0] + w1 * P[a1] + w2 * P[a2] + rest[o3];
+          y = w0 * P[a0 + 1] + w1 * P[a1 + 1] + w2 * P[a2 + 1] + rest[o3 + 1];
+          z = w0 * P[a0 + 2] + w1 * P[a1 + 2] + w2 * P[a2 + 2] + rest[o3 + 2];
+        }
+        X[k] = x; Y[k] = y; Z[k] = z;
+      }
+      var na = ST_NA + 1, ne = ST_NE + 1, cm = na >> 1, rm = ne >> 1;
+      function dd(a, b) {
+        var dx = X[a] - X[b], dy = Y[a] - Y[b], dz = Z[a] - Z[b];
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+      }
+      var arc = 0, hgt = 0, sc = 0, sr = 0;
+      for (k = 0; k < na - 1; k++) { var l1 = dd(rm * na + k, rm * na + k + 1); arc += l1; if (l1 > sr) sr = l1; }
+      for (k = 0; k < ne - 1; k++) { var l2 = dd(cm + k * na, cm + (k + 1) * na); hgt += l2; if (l2 > sc) sc = l2; }
+      var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (k = 0; k < n; k++) {
+        if (X[k] < x0) x0 = X[k];
+        if (X[k] > x1) x1 = X[k];
+        if (Y[k] < y0) y0 = Y[k];
+        if (Y[k] > y1) y1 = Y[k];
+      }
+      return [arc, hgt, x1 - x0, y1 - y0, sc, sr];
+    },
+    vodCol: function (i) {
+      /* средняя колонка листа В ПОКОЕ: y, ρ = √(x²+z²) и узел-якорь каждой
+         строки — по ним видно, где пришив перескакивает */
+      var bind = ST_BIND[i], wg = ST_WG[i], rest = ST_REST[i], pol = ST_POL[i];
+      if (!bind || !wg || !rest || !wobBase || !LOBE_C) return [-1];
+      var P = wobBase, cl = LOBE_C[i], na = ST_NA + 1, ne = ST_NE + 1, cm = na >> 1;
+      var out = [];
+      for (var k = 0; k < ne; k++) {
+        var q = cm + k * na, o3 = q * 3, i0 = bind[o3], x, y, z;
+        if (i0 < 0) { x = pol[o3] + cl.x; y = pol[o3 + 1] + cl.y; z = pol[o3 + 2] + cl.z; }
+        else {
+          var i1 = bind[o3 + 1], i2 = bind[o3 + 2];
+          var w0 = wg[o3], w1 = wg[o3 + 1], w2 = wg[o3 + 2];
+          var a0 = i0 * 3, a1 = i1 * 3, a2 = i2 * 3;
+          x = w0 * P[a0] + w1 * P[a1] + w2 * P[a2] + rest[o3];
+          y = w0 * P[a0 + 1] + w1 * P[a1 + 1] + w2 * P[a2 + 1] + rest[o3 + 1];
+          z = w0 * P[a0 + 2] + w1 * P[a1 + 2] + w2 * P[a2 + 2] + rest[o3 + 2];
+        }
+        out.push(y, Math.sqrt(x * x + z * z), i0);
+      }
+      return out;
     },
     vodFit: function (i) {
       /* прилегание наклейки — [сколько вершин внутри кожи, максимальный
@@ -98,7 +190,7 @@
          → [прорезанных вершин, макс. зазор, макс. глубина прореза, мин. зазор] */
       var parts = [];
       if (ushanka) ushanka.traverse(function (o) {
-        if (o.isMesh && (o.name === 'fur' || o.name === 'flap')) parts.push(o);
+        if (o.isMesh && (o.name === 'fur' || o.name === 'flap' || o.name === 'front')) parts.push(o);
       });
       if (!parts.length || !sacMesh) return [-1, 0, 0, 0];
       var NA = 48, DY = 0.05, g = [], i, k, j, q;
@@ -194,6 +286,121 @@
         if (Math.abs(b.max.x) > ax) ax = Math.abs(b.max.x);
       });
       return [n, y0 > 8 ? -99 : y0, y1, ax];
+    },
+    ushSeam: function () {
+      /* пришиты ли уши к КОРПУСУ: верхний ряд каждого клапана (y = максимум по
+         геометрии клапана — это ряд fv = 0) меряем до ближайшей вершины мехового
+         околыша. Если ухо пришито, расстояние = толщина меха (USH_SEAM ≈ 0.016),
+         если оно висит рядом с шапкой — десятки сотых.
+         → [число клапанов, макс. отрыв шва, мин. отрыв шва] */
+      var band = null, flaps = [];
+      if (ushanka) ushanka.traverse(function (o) {
+        if (!o.isMesh) return;
+        if (o.name === 'fur') band = o;
+        else if (o.name === 'flap') flaps.push(o);
+      });
+      if (!band || !flaps.length) return [-1, -1, -1];
+      band.updateMatrixWorld(true);
+      var ginv = new THREE.Matrix4().copy(group.matrixWorld).invert();
+      var inv = new THREE.Matrix4().copy(band.matrixWorld).premultiply(ginv);
+      var bp = band.geometry.attributes.position, bv = [];
+      for (var i = 0; i < bp.count; i++) {
+        bv.push(new THREE.Vector3(bp.getX(i), bp.getY(i), bp.getZ(i)).applyMatrix4(inv));
+      }
+      var maxD = -1, minD = 9;
+      for (var q = 0; q < flaps.length; q++) {
+        var fl = flaps[q];
+        fl.geometry.computeBoundingBox();
+        var top = fl.geometry.boundingBox.max.y;
+        fl.updateMatrixWorld(true);
+        var fi = new THREE.Matrix4().copy(fl.matrixWorld).premultiply(ginv);
+        var fp = fl.geometry.attributes.position;
+        for (i = 0; i < fp.count; i++) {
+          if (Math.abs(fp.getY(i) - top) > 1e-6) continue;   // только верхний ряд шва
+          var v = new THREE.Vector3(fp.getX(i), fp.getY(i), fp.getZ(i)).applyMatrix4(fi);
+          var bd = 1e9;
+          for (var i2 = 0; i2 < bv.length; i2++) {
+            var dx = bv[i2].x - v.x, dy = bv[i2].y - v.y, dz = bv[i2].z - v.z;
+            var dd = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (dd < bd) bd = dd;
+          }
+          if (bd > maxD) maxD = bd;
+          if (bd < minD) minD = bd;
+        }
+      }
+      return [flaps.length, maxD, minD];
+    },
+    ushFront: function () {
+      /* ПЕРЕДНИЙ КОЗЫРЁК (подвернутая вверх передняя часть околыша). Меряем:
+         сколько таких деталей, до какой высоты они подняты, насколько они
+         симметричны азимуту 0 (перед) и ГЛАВНОЕ — лежат ли СНАРУЖИ купола:
+         у настоящей шапки козырёк подвёрнут вверх и идёт по колпаку снаружи,
+         поэтому его радиус больше радиуса купола на ту же высоту. Если козырёк
+         тонет в тулью (proud < 0) — передней части фактически нет, шапка снова
+         выглядит ободком с куполом.
+         → [число, верх, низ, макс. |азимут| в град, мин. выступ над куполом,
+            вершин внутри кожи] */
+      var parts = [];
+      if (ushanka) ushanka.traverse(function (o) {
+        if (o.isMesh && o.name === 'front') parts.push(o);
+      });
+      if (!parts.length) return [0, 0, 0, 0, -1, 0];
+      var y0 = 9, y1 = -9, amax = 0, proud = 9, cut = 0;
+      for (var q = 0; q < parts.length; q++) {
+        var m = parts[q];
+        m.updateMatrixWorld(true);
+        var inv = new THREE.Matrix4().copy(group.matrixWorld).invert().multiply(m.matrixWorld);
+        var p = m.geometry.attributes.position, v = new THREE.Vector3();
+        for (var i = 0; i < p.count; i++) {
+          v.set(p.getX(i), p.getY(i), p.getZ(i)).applyMatrix4(inv);
+          if (v.y < y0) y0 = v.y;
+          if (v.y > y1) y1 = v.y;
+          var r = Math.sqrt(v.x * v.x + v.z * v.z);
+          var a = Math.atan2(v.x, v.z);
+          if (Math.abs(a) * 57.29578 > amax) amax = Math.abs(a) * 57.29578;
+          if (v.y > USH_SEAT + USH_H) {
+            var pd = r - ushCrownR(a, v.y);
+            if (pd < proud) proud = pd;
+          }
+          var sk = ushSkinAt(v.y, a);
+          if (sk >= 0 && r < sk + 0.010) cut++;
+        }
+      }
+      return [parts.length, y1, y0, amax, proud > 8 ? -1 : proud, cut];
+    },
+    vodBind: function () {
+      /* пришита ли бумага к КОЖЕ, а не висит жёстким кадром: для каждой вершины
+         листа считаем её ЯКОРЬ — точку на живом треугольнике кожи (ST_BIND +
+         веса ST_WG) — и меряем расстояние в МИРЕ между бумагой и этим якорем.
+         Оно обязано равняться запасу ST_CLR при любой физике — иначе надпись
+         тонет в яичке или отстаёт от мошонки.
+         → [непрошитых вершин, макс. расстояние, мин. расстояние] */
+      var unbound = 0, maxD = -1, minD = 9;
+      var P = sacGeo.attributes.position.array;
+      var ginv = new THREE.Matrix4().copy(group.matrixWorld).invert();
+      for (var i = 0; i < 2; i++) {
+        var m = labelMeshes[i], bind = ST_BIND[i], wg = ST_WG[i];
+        if (!m || !bind) return [-1, -1, -1];
+        m.updateMatrixWorld(true);
+        var mi = new THREE.Matrix4().copy(m.matrixWorld).premultiply(ginv);
+        var p = m.geometry.attributes.position, v = new THREE.Vector3();
+        for (var k = 0; k < p.count; k++) {
+          var o3 = k * 3, i0 = bind[o3];
+          if (i0 < 0) { unbound++; continue; }
+          v.set(p.getX(k), p.getY(k), p.getZ(k)).applyMatrix4(mi);
+          var i1 = bind[o3 + 1], i2 = bind[o3 + 2];
+          var w0 = wg[o3], w1 = wg[o3 + 1], w2 = wg[o3 + 2];
+          var a0 = i0 * 3, a1 = i1 * 3, a2 = i2 * 3;
+          var ax = w0 * P[a0] + w1 * P[a1] + w2 * P[a2];
+          var ay = w0 * P[a0 + 1] + w1 * P[a1 + 1] + w2 * P[a2 + 1];
+          var az = w0 * P[a0 + 2] + w1 * P[a1 + 2] + w2 * P[a2 + 2];
+          var d = Math.sqrt((v.x - ax) * (v.x - ax) + (v.y - ay) * (v.y - ay) +
+                            (v.z - az) * (v.z - az));
+          if (d > maxD) maxD = d;
+          if (d < minD) minD = d;
+        }
+      }
+      return [unbound, maxD, minD];
     },
     vodPx: function (i) {
       /* ЭКРАННОЕ ОКНО этикетки в пикселях канваса: проецируем ВЕРШИНЫ листа
@@ -398,6 +605,74 @@
       return n;
     },
     balFx: setBalalaikaLook, balObj: function () { return balalaika; },
+    balK: function () {
+      /* темп «игры» и амплитуды: проверка сверяет BAL_BEAT с замером дорожки,
+         а не с на глаз выбранным числом → [период бита, рыскание, дрожь струн] */
+      return [BAL_BEAT, BAL_STRUM, BAL_QVIV];
+    },
+    balStrings: function () {
+      /* смещение каждой струны ОТ ПОКОЯ (локальные координаты группы):
+         [dx0, dz0, dx1, dz1, dx2, dz2] — «играют» значит дрожат, а не
+         смещаются вместе с декой */
+      var out = [];
+      for (var i = 0; i < BAL_STR.length; i++) {
+        var s = BAL_STR[i];
+        out.push(s.mesh.position.x - s.x, s.mesh.position.z - s.z);
+      }
+      return out;
+    },
+    balDeck: function () {
+      /* дека в координатах ГРУППЫ плюс ПРИЖАТИЕ к коже: для каждой вершины деки
+         ищем радиус ЖИВОЙ кожи на том же азимуте и высоте; положительная величина
+         = дека снаружи кожи (висит), отрицательная = дека внутри (утоплена).
+         → [мин.z, макс.z, мин.y, макс.y, макс. отставание от кожи, макс. обжим] */
+      var deck = null;
+      if (balalaika) balalaika.traverse(function (o) { if (o.isMesh && o.name === 'deck') deck = o; });
+      if (!deck || !sacMesh) return [-1, -1, -1, -1, -1, -1];
+      deck.updateMatrixWorld(true);
+      var inv = new THREE.Matrix4().copy(group.matrixWorld).invert().multiply(deck.matrixWorld);
+      var p = deck.geometry.attributes.position, v = new THREE.Vector3();
+      var P = sacMesh.geometry.attributes.position;
+      var NA = 48, DY = 0.05, Y0 = 1e9, Y1 = -1e9, i, j, k;
+      for (i = 0; i < p.count; i++) {
+        v.set(p.getX(i), p.getY(i), p.getZ(i)).applyMatrix4(inv);
+        if (v.y < Y0) Y0 = v.y;
+        if (v.y > Y1) Y1 = v.y;
+      }
+      var NR = Math.ceil((Y1 - Y0) / DY) + 1, g = [];
+      for (k = 0; k < NA * NR; k++) g[k] = -1;
+      for (i = 0; i < P.count; i++) {
+        var sx = P.getX(i), sy = P.getY(i), sz = P.getZ(i);
+        var r0 = Math.sqrt(sx * sx + sz * sz);
+        if (r0 < 0.05 || sy < Y0 || sy > Y0 + NR * DY) continue;
+        var a0 = Math.atan2(sx, sz); if (a0 < 0) a0 += 2 * Math.PI;
+        k = Math.floor(a0 / (2 * Math.PI) * NA); if (k >= NA) k = NA - 1;
+        j = Math.floor((sy - Y0) / DY); if (j >= NR) j = NR - 1;
+        if (r0 > g[j * NA + k]) g[j * NA + k] = r0;
+      }
+      var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, out = 0, inb = 0;
+      for (i = 0; i < p.count; i++) {
+        v.set(p.getX(i), p.getY(i), p.getZ(i)).applyMatrix4(inv);
+        if (v.z < x0) x0 = v.z;
+        if (v.z > x1) x1 = v.z;
+        if (v.y < y0) y0 = v.y;
+        if (v.y > y1) y1 = v.y;
+        var r = Math.sqrt(v.x * v.x + v.z * v.z);
+        var a = Math.atan2(v.x, v.z); if (a < 0) a += 2 * Math.PI;
+        k = Math.floor(a / (2 * Math.PI) * NA); if (k >= NA) k = NA - 1;
+        j = Math.floor((v.y - Y0) / DY);
+        if (j < 0 || j >= NR) continue;
+        var mx = -1, dk;
+        for (dk = -1; dk <= 1; dk++) {
+          var kk = (k + dk + NA) % NA;
+          if (g[j * NA + kk] > mx) mx = g[j * NA + kk];
+        }
+        if (mx < 0) continue;
+        if (r - mx > out) out = r - mx;
+        if (mx - r > inb) inb = mx - r;
+      }
+      return [x0, x1, y0, y1, out, inb];
+    },
     balKids: function () { return balalaika ? balalaika.children.length : 0; },
     balVis: function () { return (balalaika && balalaika.visible) ? 1 : 0; },
     kids: function (o) { return o && o.children ? o.children.length : 0; },
@@ -444,6 +719,10 @@
     /* ---------- имя игрока, помощь, таблица лидеров (js6_meta) ---------- */
     cfg: function () { return CFG; },
     cfgSet: function (path, v) { var ps = String(path).split('.'), o = CFG, i;
+      /* то же правило, что у cfgGet (js1_core): не-`meta`/не-`runtime` пути лежат
+         ВНУТРИ ветки runtime. Иначе инжект пишет в CFG.leaderboard, а игра читает
+         CFG.runtime.leaderboard, и `lb_on_with_config` падает на пустом месте */
+      if (ps[0] !== 'meta' && ps[0] !== 'runtime') { if (!CFG.runtime) CFG.runtime = {}; o = CFG.runtime; }
       for (i = 0; i < ps.length - 1; i++) { if (!o[ps[i]] || typeof o[ps[i]] !== "object") o[ps[i]] = {}; o = o[ps[i]]; }
       o[ps[ps.length - 1]] = v; return CFG; },
     name: function (v) { if (v === undefined) return playerName(); return setPlayerName(v); },
