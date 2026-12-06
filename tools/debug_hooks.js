@@ -49,29 +49,32 @@
     },
     vodFit: function (i) {
       /* прилегание наклейки — [сколько вершин внутри кожи, максимальный
-         зазор бумаги над кожей]. По направлению каждой вершины наклейки
-         ищем самый большой радиус кожи: вершина внутри кожи — лист режет
-         долю; большой зазор — этикетка висит над яичком. [-1, 0] — замера нет */
+         зазор бумаги над кожей]. Для каждой вершины бумаги ищем ближайшую
+         вершину кожи и считаем ОТСТОЯНИЕ ПО НОРМАЛИ кожи: она наружу, поэтому
+         число положительное — бумага снаружи, отрицательное — лист утонул.
+         Лучом от центра доли мерить нельзя: мошонка не звёздообразная
+         (шейка и вторая доля дают попадание ближе, чем настоящая поверхность). */
       var m = labelMeshes[i];
-      if (!m || !m.geometry || !wobBase || !wobWL) return [-1, 0];
-      var c = LOBE_C[i], W = i ? wobWR : wobWL, P = wobBase;
+      if (!m || !m.geometry || !sacMesh) return [-1, 0];
+      m.updateMatrixWorld(true); sacMesh.updateMatrixWorld(true);
+      var inv = new THREE.Matrix4().copy(sacMesh.matrixWorld).invert();
+      var sp = sacMesh.geometry.attributes.position.array;
+      var sn = sacMesh.geometry.attributes.normal.array;
       var pos = m.geometry.attributes.position, bad = 0, gap = 0;
+      var v = new THREE.Vector3();
       for (var k = 0; k < pos.count; k++) {
-        var px = pos.getX(k), py = pos.getY(k), pz = pos.getZ(k);
-        var lp = Math.sqrt(px * px + py * py + pz * pz);
-        if (lp < 1e-4) continue;
-        var ax = px / lp, ay = py / lp, az2 = pz / lp, mx = 0;
-        for (var j = 0, nn = W.length; j < nn; j++) {
-          if (W[j] <= 0.45) continue;
-          var dx = P[j * 3] - c.x, dy = P[j * 3 + 1] - c.y, dz = P[j * 3 + 2] - c.z;
-          var L = Math.sqrt(dx * dx + dy * dy + dz * dz);
-          if (L < 1e-4) continue;
-          var dot = (dx * ax + dy * ay + dz * az2) / L;
-          if (dot > 0.999 && L > mx) mx = L;
+        v.set(pos.getX(k), pos.getY(k), pos.getZ(k)).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
+        var px = v.x, py = v.y, pz = v.z, best = 1e9, bi = -1;
+        for (var j = 0, nn = pos.count ? sp.length / 3 : 0; j < nn; j++) {
+          var dx = sp[j * 3] - px, dy = sp[j * 3 + 1] - py, dz = sp[j * 3 + 2] - pz;
+          var q = dx * dx + dy * dy + dz * dz;
+          if (q < best) { best = q; bi = j; }
         }
-        if (mx <= 0) continue;
-        if (lp < mx * 1.002) bad++;
-        if (lp - mx > gap) gap = lp - mx;
+        if (bi < 0) continue;
+        var nx = sn[bi * 3], ny = sn[bi * 3 + 1], nz = sn[bi * 3 + 2];
+        var d = (px - sp[bi * 3]) * nx + (py - sp[bi * 3 + 1]) * ny + (pz - sp[bi * 3 + 2]) * nz;
+        if (d < -0.004) bad++;
+        if (d > gap) gap = d;
       }
       return [bad, gap];
     },
@@ -84,6 +87,271 @@
       var px = g2.getImageData(0, 0, im.width, im.height).data, s = 0, n = 0;
       for (var k = 0; k < px.length; k += 4) { s += (px[k] + px[k + 1] + px[k + 2]) / 3; n++; }
       return s / n;
+    },
+    ushFit: function () {
+      /* посадка ушанки по ЖИВОЙ коже: для каждой вершины мехового пояса ищем
+         самый большой радиус кожи на том же азимуте и высоте. Мех обязан быть
+         СНАРУЖИ кожи (иначе прорежет её). Дальше ОТ КОЖИ теперь меряют два
+         числа: max — насколько брид отстоит от тела (у настоящей шапки он
+         отстоит: это поля, а не обтяжка), и min — где пояс тела КАСАЕТСЯ, ведь
+         именно касание держит шапку «надетой», а не висящим кольцом.
+         → [прорезанных вершин, макс. зазор, макс. глубина прореза, мин. зазор] */
+      var parts = [];
+      if (ushanka) ushanka.traverse(function (o) {
+        if (o.isMesh && (o.name === 'fur' || o.name === 'flap')) parts.push(o);
+      });
+      if (!parts.length || !sacMesh) return [-1, 0, 0, 0];
+      var NA = 48, DY = 0.05, g = [], i, k, j, q;
+      /* ряды сканируем по всему меху — и по поясу, и по ушам: пояс ходит вместе
+         с посадкой шапки, а уши свешиваются сильно ниже его нижнего края */
+      var Y0 = 1e9, Y1 = -1e9;
+      for (q = 0; q < parts.length; q++) {
+        parts[q].geometry.computeBoundingBox();
+        var bb1 = parts[q].geometry.boundingBox;
+        if (bb1.min.y < Y0) Y0 = bb1.min.y;
+        if (bb1.max.y > Y1) Y1 = bb1.max.y;
+      }
+      var NR = Math.ceil((Y1 - Y0) / DY) + 1;
+      for (k = 0; k < NA * NR; k++) g[k] = -1;
+      var sp = sacMesh.geometry.attributes.position, P = sp.array, n = sp.count;
+      for (i = 0; i < n; i++) {
+        var sx = P[i * 3], sy = P[i * 3 + 1], sz = P[i * 3 + 2];
+        var r0 = Math.sqrt(sx * sx + sz * sz);
+        if (r0 < 0.05 || sy < Y0 || sy > Y0 + NR * DY) continue;
+        var a0 = Math.atan2(sx, sz); if (a0 < 0) a0 += 2 * Math.PI;
+        k = Math.floor(a0 / (2 * Math.PI) * NA); if (k >= NA) k = NA - 1;
+        j = Math.floor((sy - Y0) / DY); if (j >= NR) j = NR - 1;
+        if (r0 > g[j * NA + k]) g[j * NA + k] = r0;
+      }
+      function near(j, k) {           // максимум по соседним АЗИМУТАМ того же ряда:
+        var m = -1, dk;              // пояс на высоте y обязан быть снаружи кожи на y
+        for (dk = -1; dk <= 1; dk++) {
+          var kk = (k + dk + NA) % NA;
+          if (g[j * NA + kk] > m) m = g[j * NA + kk];
+        }
+        return m;
+      }
+      var p, v, bad = 0, gap = 0, deep = 0, nearG = 9;
+      for (q = 0; q < parts.length; q++) {
+        var band = parts[q];
+        p = band.geometry.attributes.position;
+        v = new THREE.Vector3();
+        band.updateMatrixWorld(true);
+        var inv = new THREE.Matrix4().copy(group.matrixWorld).invert().multiply(band.matrixWorld);
+        for (i = 0; i < p.count; i++) {
+          v.set(p.getX(i), p.getY(i), p.getZ(i)).applyMatrix4(inv);
+          var r = Math.sqrt(v.x * v.x + v.z * v.z);
+          var a = Math.atan2(v.x, v.z); if (a < 0) a += 2 * Math.PI;
+          k = Math.floor(a / (2 * Math.PI) * NA); if (k >= NA) k = NA - 1;
+          j = Math.floor((v.y - Y0) / DY);
+          if (j < 0 || j >= NR) continue;      // выше кожи: там купол, не пояс
+          var mx = near(j, k);
+          if (mx < 0) continue;
+          if (r < mx) { bad++; if (mx - r > deep) deep = mx - r; }
+          else {
+            if (r - mx > gap) gap = r - mx;
+            if (r - mx < nearG) nearG = r - mx;
+          }
+        }
+      }
+      return [bad, gap, deep, nearG > 8 ? -1 : nearG];
+    },
+    ushBand: function () {
+      /* габарит МЕХОВОГО ПОЯСА (без ушей и купла) в координатах группы:
+         «низ пояса выше самой широкой линии тела» меряется по поясу, уши же
+         заведомо свисают ниже — по фото */
+      var band = null;
+      if (ushanka) ushanka.traverse(function (o) { if (o.isMesh && o.name === 'fur') band = o; });
+      if (!band) return null;
+      band.updateMatrixWorld(true);
+      var b = new THREE.Box3().setFromObject(band);
+      var ginv = new THREE.Matrix4().copy(group.matrixWorld).invert();
+      b.applyMatrix4(ginv);
+      return [b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z];
+    },
+    ushEars: function () {
+      /* уши: сколько их и до какой высоты свисают (в координатах группы)
+         → [число, низ, верх, макс. |x|] */
+      var n = 0, y0 = 9, y1 = -9, ax = 0;
+      if (ushanka) ushanka.traverse(function (o) {
+        if (!o.isMesh || o.name !== 'flap') return;
+        o.geometry.computeBoundingBox();
+        var b = o.geometry.boundingBox;
+        n++;
+        if (b.min.y < y0) y0 = b.min.y;
+        if (b.max.y > y1) y1 = b.max.y;
+        if (Math.abs(b.min.x) > ax) ax = Math.abs(b.min.x);
+        if (Math.abs(b.max.x) > ax) ax = Math.abs(b.max.x);
+      });
+      return [n, y0 > 8 ? -99 : y0, y1, ax];
+    },
+    vodPx: function (i) {
+      /* ЭКРАННОЕ ОКНО этикетки в пикселях канваса: проецируем ВЕРШИНЫ листа
+         текущей камерой (не бокс: лист кривой, бокс был бы больше самого
+         листа). Нужен, чтобы замер читабельности на скриншоте делался ровно
+         по бумаге, а не «на глаз» по всему кадру.
+         → [x0, y0, x1, y1, сколько вершин попало в кадр] */
+      var m = labelMeshes[i];
+      if (!m || !labelPair || !labelPair.visible || !camera) return [-1, -1, -1, -1, 0];
+      m.updateMatrixWorld(true);
+      var p = m.geometry.attributes.position, v = new THREE.Vector3();
+      var r = renderer.domElement.getBoundingClientRect();
+      var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, vis = 0;
+      for (var k = 0; k < p.count; k++) {
+        v.fromBufferAttribute(p, k).applyMatrix4(m.matrixWorld).project(camera);
+        if (v.z > 1 || v.z < -1) continue;
+        /* пиксели CSS, а не буфера: скриншот снимает вьюпорт, а канвас может
+           быть меньше вьюпорта и иметь другой pixelRatio */
+        var px = r.left + (v.x * 0.5 + 0.5) * r.width;
+        var py = r.top + (1 - (v.y * 0.5 + 0.5)) * r.height;
+        if (px < x0) x0 = px;
+        if (px > x1) x1 = px;
+        if (py < y0) y0 = py;
+        if (py > y1) y1 = py;
+        vis++;
+      }
+      return [Math.round(x0), Math.round(y0), Math.round(x1), Math.round(y1), vis];
+    },
+    vodAim: function (i) {
+      /* куда смотреть, чтобы этикетка i заполнила кадр: центр листа в мире и
+         наружное направление (от центра доли к центру листа) */
+      var m = labelMeshes[i];
+      if (!m) return [0, 0, 0, 0, 0, 1];
+      m.updateMatrixWorld(true);
+      var p = m.geometry.attributes.position, v = new THREE.Vector3();
+      var cx = 0, cy = 0, cz = 0;
+      for (var k = 0; k < p.count; k++) {
+        v.fromBufferAttribute(p, k).applyMatrix4(m.matrixWorld);
+        cx += v.x; cy += v.y; cz += v.z;
+      }
+      cx /= p.count; cy /= p.count; cz /= p.count;
+      var c = LOBE_C[i];
+      var ox = cx - (c.x + group.position.x), oy = cy - (c.y + group.position.y), oz = cz - (c.z + group.position.z);
+      var l = Math.sqrt(ox * ox + oy * oy + oz * oz) || 1;
+      return [cx, cy, cz, ox / l, oy / l, oz / l];
+    },
+    vodCover: function (i) {
+      /* Насколько этикетка реально ВИДНА в кадре: бросаем лучи из камеры по
+         сетке 5×5 внутри её экранного окна и смотрим, какой меш ближе всех.
+         Скриншот тут ни при чём — это тот же raycast, что и рендер, поэтому
+         ответ не зависит от sizes и от того, сняли кадр или нет.
+         → [сколько лучей попало в саму этикетку, всего лучей, доля, кто мешает] */
+      var w = this.vodPx(i);
+      if (!labelPair || !labelPair.visible || w[4] === 0) return [-1, -1, 0, 'hidden'];
+      var rc = new THREE.Raycaster();
+      var r = renderer.domElement.getBoundingClientRect();
+      var names = {}, hit = 0, tot = 0;
+      for (var a = 0; a <= 4; a++) {
+        for (var b = 0; b <= 4; b++) {
+          var px = w[0] + (w[2] - w[0]) * a / 4;
+          var py = w[1] + (w[3] - w[1]) * b / 4;
+          rc.setFromCamera({
+            x: ((px - r.left) / r.width) * 2 - 1,
+            y: -(((py - r.top) / r.height) * 2 - 1)
+          }, camera);
+          var list = rc.intersectObjects([group], true);
+          var f = 'none';
+          for (var k = 0; k < list.length; k++) {
+            var o = list[k].object;
+            if (!o.visible) continue;
+            f = o.name || o.type; break;
+          }
+          if (f === 'label' + i) hit++;
+          names[f] = (names[f] || 0) + 1;
+          tot++;
+        }
+      }
+      var ks = [];
+      for (var q in names) ks.push(q + ':' + names[q]);
+      return [hit, tot, hit / tot, ks.join(' ')];
+    },
+    labelMet: function () {
+      /* кегль и лист, подобранные vodkaLabelTexture: [kegel, ширина слова при
+         кегле 200, толщина обводки, ширина листа, высота листа] */
+      if (!LABEL_M) return [-1, -1, -1, -1, -1];
+      return [LABEL_M.size, LABEL_M.w0, LABEL_M.lw, LABEL_M.LW, LABEL_M.LH];
+    },
+    labelInk: function () {
+      /* ЧИТАБЕЛЬНОСТЬ надписи меряем по ПЕЧАТИ, а не по кеглю в коде. Из
+         полотна этикетки берём маску чернил (lum < 110) ВНУТРИ рамки (край в
+         44 px отрезан, иначе рамка сама станет «словом»), обводим ею бокс
+         слова и считаем: доли листа, которые занимают буквы, контраст чернил
+         к бумаге, заполненность бокса, а ГЛАВНОЕ — сколько на средней строке
+         слова светлых ПРОСВЕТОВ (дырки в «О», «Д», «А») и какой они ширины.
+         Просвет меньше ~14 px на полотне в 768 px исчезает в кадре (лист там
+         ~120 px): буквы слипаются в плашки, и «ВОДКА» не разобрать.
+         → [высота букв / высота листа, ширина слова / ширина листа, контраст,
+            чернила / бокс слова, высота букв в px, число просветов,
+            самый узкий просвет, самая тонкая стена] */
+      if (!LABEL_TEX || !LABEL_TEX.image || !LABEL_TEX.image.getContext) return [-1, -1, -1, -1, -1, -1, -1, -1];
+      var im = LABEL_TEX.image, g2 = im.getContext('2d');
+      var W = im.width, H = im.height;
+      var d2 = g2.getImageData(0, 0, W, H).data;
+      function L(x, y) {
+        var k = (y * W + x) * 4;
+        return 0.2126 * d2[k] + 0.7152 * d2[k + 1] + 0.0722 * d2[k + 2];
+      }
+      var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, ink = 0, il = 0, pl = 0, pc = 0;
+      for (var y = 44; y < H - 44; y++) {
+        for (var x = 44; x < W - 44; x++) {
+          var v = L(x, y);
+          if (v < 110) {
+            ink++; il += v;
+            if (x < x0) x0 = x;
+            if (x > x1) x1 = x;
+            if (y < y0) y0 = y;
+            if (y > y1) y1 = y;
+          } else { pl += v; pc++; }
+        }
+      }
+      if (!ink || !pc) return [-1, -1, -1, -1, -1, -1, -1, -1];
+      var ym = (y0 + y1) >> 1, holes = 0, thin = 9999, wall = 9999, st = 1, run = 0, x2;
+      for (x2 = x0; x2 <= x1; x2++) {
+        var dark = L(x2, ym) < 110 ? 1 : 0;
+        if (dark === st) { run++; continue; }
+        if (st === 0) { holes++; if (run < thin) thin = run; } else if (run < wall) wall = run;
+        st = dark; run = 1;
+      }
+      if (st === 0 && run < thin) thin = run;
+      if (st === 1 && run < wall) wall = run;
+      var bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+      return [bh / H, bw / W, (pl / pc) / (il / ink), ink / (bw * bh), bh, holes, thin, wall];
+    },
+    vodClear: function (i) {
+      /* читается ли этикетка спереди: из камеры целимся в точки бумаги и считаем
+         попадания по балалайке (и по самой коже — вдруг наклейка с тыла).
+         Меряем СРЕДИНУ листа (uv 0.22..0.78 × 0.25..0.75): там слово «ВОДКА»,
+         а углы листа вправе прятаться за балалайку.
+         → [закрыто балалайкой, закрыто кожей, всего точек] */
+      var m = labelPair ? labelPair.children[i] : null;
+      if (!m || !m.geometry) return [-1, -1, 0];
+      m.updateMatrixWorld(true); camera.updateMatrixWorld(true);
+      var rc = new THREE.Raycaster(), p = m.geometry.attributes.position, uv = m.geometry.attributes.uv;
+      var pts = [], k, q;
+      if (uv) {
+        for (k = 0; k < p.count; k++) {
+          if (uv.getX(k) > 0.22 && uv.getX(k) < 0.78 && uv.getY(k) > 0.25 && uv.getY(k) < 0.75) pts.push(k);
+        }
+      }
+      if (!pts.length) {
+        var st = Math.max(1, Math.floor(p.count / 16));
+        for (k = 0; k < p.count; k += st) pts.push(k);
+      }
+      var wp = new THREE.Vector3(), dir = new THREE.Vector3(), bb = 0, ss = 0, tot = 0;
+      var st2 = Math.max(1, Math.floor(pts.length / 17));
+      for (q = 0; q < pts.length; q += st2) {
+        k = pts[q];
+        wp.set(p.getX(k), p.getY(k), p.getZ(k)).applyMatrix4(m.matrixWorld);
+        dir.copy(wp).sub(camera.position);
+        var L = dir.length(); if (L < 1e-4) continue;
+        dir.multiplyScalar(1 / L);
+        rc.set(camera.position, dir); rc.far = L - 0.01;
+        tot++;
+        if (balalaika && balalaika.visible && rc.intersectObject(balalaika, true).length) bb++;
+        rc.far = L - 0.05;   // кожа под бумагой — не заслон: считаем только яму глубиной в 5 см
+        if (rc.intersectObject(sacMesh, false).length) ss++;
+      }
+      return [bb, ss, tot];
     },
     localBox: function (o) {
       /* габарит узла в ЛОКАЛЬНЫХ координатах group: сравнивать с кожей

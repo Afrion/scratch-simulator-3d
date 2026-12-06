@@ -135,6 +135,17 @@
     d.cam.position.set(p[0], p[1], p[2]);
     d.ctl.target.set(p[3] || 0, p[4] === undefined ? 0.08 : p[4], p[5] || 0);
     d.ctl.update();
+    /* Камеру надо ДЕРЖАТЬ каждый кадр: animate() возвращает autoRotate= true
+       (js5_loop.js:570 — `autoRotate = (phase==='play'||phase==='start')`), и
+       обзор уезжает на сотни градусов за виртуальные секунды бюджета. Без
+       блокировки кадр снимался не там, где его просили аргументом pos.
+       rAF-колбэк идёт после animate() в том же кадре. */
+    (function lock() {
+      d.ctl.autoRotate = false;
+      d.cam.position.set(p[0], p[1], p[2]);
+      d.ctl.update();
+      requestAnimationFrame(lock);
+    })();
     setTimeout(function () {
       var ctx = d.renderer.getContext();
       var mask = d.geo.attributes.aGold, nz = 0, mmax = 0;
