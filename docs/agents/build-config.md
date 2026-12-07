@@ -106,8 +106,8 @@ repository-переменной **Settings → Secrets and variables → Actions
 ## Голоса: файлы или base64
 
 Список файлов берётся из `build.audio` в конфиге (`[{key:'IGOR', file:'igor.m4a'}, …]`;
-сейчас шесть дорожек — `IGOR`, `MEX`, `JEW`, `RUS` (`mylife.m4a`), `NEG` (`rap.m4a`),
-`CHN` (`chinese.m4a`), всего 1,71 МБ).
+сейчас шесть дорожек — `IGOR`, `MEX`, `JEW`, `RUS` (`life.m4a`), `NEG` (`rap.m4a`),
+`CHN` (`chinese.m4a`), всего 1,68 МБ).
 
 - По умолчанию (`build.audioInline: false`, `build.audioDir: "media"`) сборщик
   **копирует** файл в `dist/media/<имя>` и тут же сверяет копию побайтово (расхождение

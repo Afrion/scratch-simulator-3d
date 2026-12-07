@@ -179,7 +179,7 @@
       ['rus', 'neg', 'chn'].forEach(function (k) {
         if (d.evInfo[k].mult !== d.evInfo.mex.mult) rmBad.push('mult ' + k + '=' + d.evInfo[k].mult);
         if (d.evInfo[k].rar !== d.evInfo.mex.rar) rmBad.push('rar ' + k + '=' + d.evInfo[k].rar);
-        if (d.evInfo[k].dur < 14 || d.evInfo[k].dur > 20) ddBad.push(k + '=' + d.evInfo[k].dur);
+        if (d.evInfo[k].dur < 12 || d.evInfo[k].dur > 20) ddBad.push(k + '=' + d.evInfo[k].dur);
       });
       ok(rmBad.length === 0, 'mult_rar_equal_dressing', rmBad.join(' '));
       ok(ddBad.length === 0, 'voice_dur_range', ddBad.join(' '));
@@ -555,8 +555,9 @@
          nbx[4].toFixed(3) + '/' + dbx[5].toFixed(3));
       ok(yN <= dbx[3] - 0.10, 'rus_neck_joint', yN.toFixed(2) + '/' + dbx[3].toFixed(2));
       /* БАЛАЛАЙКА «ИГРАЕТ» (просьба пользователя: «нужно чтобы она двигалась
-         как будто на ней играют»). Темп взят с самой дорожки: mylife.m4a —
-         133.33 BPM, бит 0.4500 с (разбор спектра и автокорреляция), поэтому
+         как будто на ней играют»). Темп взят с ПРЕЖНЕЙ дорожки: mylife.m4a —
+         133.33 BPM, бит 0.4500 с (разбор спектра и автокорреляция; у нынешней
+         life.m4a основной пульс ~0.375 с, под неё BAL_BEAT не переснят), поэтому
          период качания обязан равняться биту. Ритм, а не случайная дрожь: на
          старте (t = 0) отклонение ровно 0, в атаке (t = 0.06) дека уходит вбок
          и струны отстают от покоя, а на границе бита (t = 0.45) всё возвращается
@@ -906,14 +907,14 @@
       } else {
         ok(c.jew > 1 && c.jew < 20, 'clip_jew', c.jew);
       }
-      /* дорожки трёх новых событий — длинные (14.7 / 14.5 / 19.1 с), и
+      /* дорожки трёх «голосовых» событий — длинные (13.3 / 14.5 / 19.1 с), и
          событие по длительности под них подогнано */
       ['rus', 'neg', 'chn'].forEach(function (n, ix) {
         var xi = 3 + ix;
         if (c[n] < 0 && c.st[xi] === 'wait' && !c.err[xi] && !!c.src[xi]) {
           L.push('skip:clip_' + n + '[decode-wait src=' + c.src[xi] + ']');
         } else {
-          ok(c[n] > 13 && c[n] < 20, 'clip_' + n, c[n]);
+          ok(c[n] > 12.5 && c[n] < 20, 'clip_' + n, c[n]);
         }
       });
 

@@ -203,7 +203,7 @@
           /* три «голосовых» события длятся ровно столько, сколько играет их
              дорожка (секунды сверяются с реальным буфером в clips_inject.js) */
           d.evEnd(); fireEvent('dur_rus', 0.15);
-          ok(Math.round(g.eventEnd - g.playTime) === 15, 'dur_rus_15s',
+          ok(Math.round(g.eventEnd - g.playTime) === 13, 'dur_rus_13s',
             (g.eventEnd - g.playTime).toFixed(1));
           d.evEnd(); fireEvent('dur_neg', 0.25);
           ok(Math.round(g.eventEnd - g.playTime) === 15, 'dur_neg_15s',
