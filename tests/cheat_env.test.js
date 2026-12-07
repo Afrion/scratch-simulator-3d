@@ -54,16 +54,21 @@ test('и сборщик, и локальный сервер читают CHEAT_E
   assert(build.indexOf('--out=') >= 0, 'tools/build.js не умеет --out=<имя>.html — отдельная чит-страница не соберётся');
 });
 
-test('публикация: CHEAT_ENABLED доходит до сборки и включает отдельную cheat.html', () => {
-  /* переменная GitHub (Variables) САМА не становится переменной окружения раннера:
-     её обязан пробросить env шага — именно на этом чит на Pages и отваливался */
+test('публикация: cheat.html собирается всегда, а включается флагом в Supabase', () => {
+   /* переживаемую историю: переменная GitHub (Variables) САМА не становится
+      переменной окружения раннера, и настройка в репозитории ничего не меняла.
+      Теперь workflow сам ставит CHEAT_ENABLED='true' для сборки cheat.html, а
+      показывает ли страница панель — решает строка cheat_enabled в Supabase
+      (см. supabase/schema.sql). Настраивать что-либо в репозитории не нужно. */
   const rel = fs.readFileSync(path.join(H.ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
-  assert(rel.indexOf('vars.CHEAT_ENABLED') >= 0,
-         'release.yml не пробрасывает vars.CHEAT_ENABLED в env шага сборки');
+  assert(/CHEAT_ENABLED:\s*'true'/.test(rel),
+         'release.yml не зашивает CHEAT_ENABLED=true в шаг сборки cheat.html');
+  assert(rel.indexOf('vars.CHEAT_ENABLED') < 0 && rel.indexOf('secrets.CHEAT_ENABLED') < 0,
+         'чит снова зависит от настроек репозитория: их нужно править руками, а флаг — в Supabase');
   assert(rel.indexOf('--out=cheat.html') >= 0, 'release.yml не собирает чит-страницу cheat.html');
   assert(rel.indexOf('git add -f cheat.html') >= 0, 'release.yml не публикует cheat.html на gh-pages');
-  assert(rel.indexOf('rm -f dist/cheat.html') >= 0,
-         'при CHEAT_ENABLED=false/пусто чит-страница не обязана публиковаться');
+  assert(/grep -q '"cheatPanel":true' dist\/cheat\.html/.test(rel),
+         'нет проверки, что в cheat.html чит-панель действительно зашита');
   /* чистота боевой страницы остаётся обязательной: чит живёт ТОЛЬКО в cheat.html */
   assert(rel.indexOf('grep -q \'"cheatPanel":true\' dist/index.html') >= 0,
          'из release.yml пропал гард, что в index.html чит выключен');

@@ -48,7 +48,10 @@
     },
 
     "debug": {
-      "cheatPanel": false
+      "cheatPanel": false,
+      "cheatTable": "settings",
+      "cheatFlagId": "cheat_enabled",
+      "cheatSyncMs": 2000
     }
   }
 }

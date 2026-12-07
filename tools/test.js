@@ -322,7 +322,8 @@ const SURFACE = [
   'ICE_CAP', 'ICE_BURN', 'evLerp', 'shapeCalc', 'GROW', 'SHRINK', 'BOTTLE_SINK',
   'cleanName', 'playerName', 'playerNameSet', 'loadPlayerName', 'setPlayerName', 'LB', 'lbCfg', 'lbConfigured',
   'cookieGet', 'cookieSet', 'lbRecord', 'lbMineBest', 'applyRemoteBest', 'lbKey', 'NAME_BAD',
-  'cheatEnabled', 'cheatShow', 'cheatFeed', 'CH_SEQ'
+  'cheatEnabled', 'cheatShow', 'cheatFeed', 'CH_SEQ',
+  'CF', 'cfCfg', 'cfConfigured', 'cfParse', 'cfLoad', 'cheatAllowed'
 ];
 
 /* ---------------- ожидаемые xfail (живые баги игры) ----------------

@@ -13,12 +13,12 @@
 node tools/test.js
 ```
 
-Ожидается: `== passed=88 failed=0 known-bug=0 tests=88` (живых xfail сейчас нет,
-`EXPECTED_XFAILS` в `tools/test.js` пуст; `tests/*.test.js` — 9 файлов, 88 проверок:
+Ожидается: `== passed=101 failed=0 known-bug=0 tests=101` (живых xfail сейчас нет,
+`EXPECTED_XFAILS` в `tools/test.js` пуст; `tests/*.test.js` — 10 файлов, 101 проверка:
 конфиг и гейт чит-панели (`tests/config.test.js`, `tests/cheat_env.test.js` — разбор
 `CHEAT_ENABLED` и проброс переменной в workflow), границы и шансы девяти событий
 (`tests/events.test.js`, вместе с костюмами и формой), формулы очков, имя/кука/чистка,
-золотая маска, форма, рекорд из базы `tests/best.test.js`, смоук загрузчика
+золотая маска, форма, рекорд из базы `tests/best.test.js`, чит-флаг в Supabase и право страницы на панель (`tests/cheat_flag.test.js`), смоук загрузчика
 `tests/loader.test.js`).
 
 - `known-bug` — живые баги, помеченные как ожидаемые xfail; новый живой баг сначала
@@ -26,7 +26,7 @@ node tools/test.js
 - stale-xfail (такой тест вдруг прошёл) роняет прогон с кодом 1: значит баг починили и
   xfail надо перевести в обычное утверждение. `--strict` красит прогон даже при живых
   xfail — чтобы баги не забывались.
-- В CI это ПЕРВЫЙ шаг: `node tools/test.js --expect="failed=0 known-bug=0 tests=88"`.
+- В CI это ПЕРВЫЙ шаг: `node tools/test.js --expect="failed=0 known-bug=0 tests=101"`.
   Добавил или убрал проверку — **синхронно правь число в `ci.yml`** (в `AGENTS.md`
   это число больше не дублируется).
 - `loader.test.js` держит ожидаемую строку порядка склейки; при изменении массива
@@ -84,7 +84,7 @@ node tools/check.js dist/debug.html clips_inject.js --budget=1500000 --timeout=2
 
 | прогон | `--expect` |
 |---|---|
-| `tools/test.js` | `failed=0 known-bug=0 tests=88` |
+| `tools/test.js` | `failed=0 known-bug=0 tests=101` |
 | `rel_inject.js` (боевая) | `errs=none.*canvas=1` |
 | `err_inject.js` | `nan_base=0 nan_phys=0 nan_reset=0.*errs=none` |
 | `hair_check_inject.js` | `n=265.*nan=0` |
@@ -95,6 +95,7 @@ node tools/check.js dist/debug.html clips_inject.js --budget=1500000 --timeout=2
 | `events_inject.js` (`--budget=120000`) | `ok=216/216 bad=none` |
 | `interactive_inject.js` (`--budget=120000 --timeout=240000`) | `ok=9[56]/96 bad=none` |
 | `meta_inject.js` (`--budget=60000`) | `ok=129/129 bad=none` |
+| `cheat_flag_inject.js` (`--budget=20000`) | `ok=20/20 bad=none` |
 | `clips_inject.js` (`--budget=1500000 --timeout=200000`) | `ok=111111.*st=ok/ok/ok/ok/ok/ok.*dok=6/6.*ck=[0-9]` |
 
 ## Правила флагов

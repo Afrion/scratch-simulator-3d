@@ -249,6 +249,71 @@ function startGame() {
   updateUI();
 }
 
+/* ---------------- СЛУЖЕБНЫЙ ФЛАГ В SUPABASE (переключатель панели) ---------
+   Статическая страница не видит переменных GitHub: они существуют только в
+   момент шага Actions. Поэтому переключатель чита лежит там, куда игра и так
+   ходит, — в Supabase, одна строка таблицы settings (supabase/schema.sql).
+   Флаг читается В МОМЕНТ набора c-h-e-a-t, значит его смена в Supabase Studio
+   действует на уже открытой странице: без перезагрузки, без пересборки и без
+   нового релиза.
+
+   anon имеет только select (права на insert/update/delete отозваны в схеме),
+   так что из браузера флаг не переключить. Адрес и ключ — те же, что у таблицы
+   лидеров (lbCfg/lbSend в js6_meta.js): если их нет, панель решается только по
+   артефакту, а запросов к базе нет вовсе.
+
+   Объявлено ИМЕННО ЗДЕСЬ, до панели: bindCheat → cheatState вызываются внутри
+   js5, и переменная флага обязана быть инициализирована к этому моменту —
+   иначе cheatState падает на неинициализированной CF и обрывает bindInput():
+   клавиатура игры (Esc, m, кодовое слово, сама панель) отваливается целиком. */
+var CF = { val: null, err: '', at: -1e9, busy: 0 };
+
+function cfCfg() {
+  var d = (CFG.runtime && CFG.runtime.debug) || {};
+  return { table: String(d.cheatTable || 'settings'),
+           id: String(d.cheatFlagId || 'cheat_enabled'),
+           syncMs: (typeof d.cheatSyncMs === 'number' ? d.cheatSyncMs : 2000),
+           timeoutMs: lbCfg().timeoutMs };
+}
+/* Флаг имеет смысл читать, только если база подключена: те же адрес и anon-ключ,
+   что у таблицы лидеров. */
+function cfConfigured() { return lbConfigured(); }
+
+/* Значение строки → true / false / null. PostgREST отдаёт колонку boolean как
+   JSON true/false, но если колонку поменяли на text, прилетит 'true'. null =
+   значение НЕ прочитано: строки нет, база недоступна или в строке мусор —
+   тогда решает то, что зашито в артефакт. */
+function cfParse(v) {
+  if (v === true || v === 1 || v === '1') return true;
+  if (v === false || v === 0 || v === '0') return false;
+  var s = String(v === null || v === undefined ? '' : v).trim().toLowerCase();
+  if (s === 'true' || s === 'yes' || s === 'on') return true;
+  if (s === 'false' || s === 'no' || s === 'off') return false;
+  return null;
+}
+
+/* Один GET по строке флага. force=true — «дай текущее значение сейчас» (именно
+   так зовёт набор c-h-e-a-t); без force действует короткий кэш, чтобы частые
+   клавиши не долбили в базу. done(err, val), val = true/false/null. */
+function cfLoad(force, done) {
+  done = done || function () {};
+  if (!cfConfigured()) { CF.val = null; CF.err = 'база не подключена'; done(CF.err, null); return false; }
+  var c = cfCfg();
+  if (!force && CF.val !== null && nowS() * 1000 - CF.at < c.syncMs) { done(null, CF.val); return false; }
+  if (CF.busy) { done('уже грузим', CF.val); return false; }
+  CF.busy = 1; CF.at = nowS() * 1000; CF.err = '';
+  lbSend('GET', '/rest/v1/' + c.table + '?select=value&id=eq.' + encodeURIComponent(c.id) + '&limit=1',
+    null, function (err, data) {
+      CF.busy = 0;
+      if (err) { CF.val = null; CF.err = err; done(err, null); return; }
+      var row = (data && data.length) ? data[0] : null;
+      CF.val = row ? cfParse(row.value) : null;
+      if (CF.val === null) CF.err = row ? 'значение строки не распознано' : 'строки ' + c.id + ' нет';
+      done(null, CF.val);
+    });
+  return true;
+}
+
 /* ---------------- ПАНЕЛЬ ПРОВЕРКИ ----------------
    Служебная панель: включает любое событие и любую пасхалку по нажатию,
    чтобы проверять их по одному, а не ждать, пока выпадет случай. Открывается
@@ -271,8 +336,23 @@ var chBuf = [], chOpen = false, chLast = 0;
    CHEAT_ENABLED — её читают tools/build.js (зашивает режим в артефакт) и
    tools/serve.js (подменяет в отдаваемой странице без пересборки), см.
    tools/cheat-env.js. Значение читается ЗАНОВО на каждой клавише секрета,
-   а не один раз на старте страницы. */
+   а не один раз на старте страницы.
+
+   cheatEnabled — это ПРАВО страницы: на Pages оно true только у cheat.html, в
+   index.html всегда false (гарды ci.yml и release.yml). Открывать панель прямо
+   сейчас разрешает ЕЩЁ и текущий флаг в Supabase — строка settings/cheat_enabled
+   (cfLoad в js6_meta.js), которую игра читает в момент набора c-h-e-a-t. Поэтому
+   переключить чит можно одним кликом в Supabase Studio: без перезагрузки
+   страницы, без пересборки и без нового релиза. Страница без права на чит флаг
+   не запрашивает вовсе — у обычного игрока сетевого запроса нет. */
 function cheatEnabled() { return cfgGet('debug.cheatPanel', false) === true; }
+
+/* Решение «панель сейчас можно»: право страницы И флаг. null = флаг не прочитан
+   (строки нет / база недоступна) → решает артефакт, ровно как до появления флага. */
+function cheatAllowed(val) {
+  if (!cheatEnabled()) return false;
+  return (val === null || val === undefined) ? true : (val === true);
+}
 
 function cheatShow(on) {
   if (!cheatEnabled()) return false;
@@ -315,7 +395,25 @@ function cheatState() {
     ' ·combo x' + S.combo +
     ' · очки ' + S.score +
     ' · холод ' + S.cold.toFixed(2) + ' · джинс ' + S.denim.toFixed(2) +
-    ' · камень ' + S.gem.toFixed(2) + ' · минус ' + S.iceBurn.toFixed(1);
+    ' · камень ' + S.gem.toFixed(2) + ' · минус ' + S.iceBurn.toFixed(1) +
+    ' · чит-флаг: ' + (CF.val === true ? 'on' : (CF.val === false ? 'off' : '—'));
+}
+/* Набор c-h-e-a-t сложился: решение принимается по ТЕКУЩЕМУ флагу в Supabase,
+   поэтому флаг, поменянный минуту назад, действует уже на этом нажатии.
+   Запрошенное значение печатается в cheatState и, при отказе, в тосте — иначе
+   «панель не открылась» выглядит как сломанная клавиатура. */
+function cheatPress() {
+  if (!cheatEnabled()) return;                       // страница без права на чит: ни запроса, ни панели
+  if (!cfConfigured()) { cheatShow(!chOpen); return; }  // базы нет → решает зашитое в артефакт значение
+  cfLoad(true, function (err, val) {
+    if (!cheatAllowed(val)) {
+      if (chOpen) cheatShow(false);
+      cheatState();                  // строка состояния обязана показывать текущий флаг, а не последний открытый кадр
+      toast('служебная панель выключена', CF.err || 'флаг cheat_enabled = false');
+      return;
+    }
+    cheatShow(!chOpen);
+  });
 }
 function bindCheat() {
   if (!cheatEnabled()) return;
@@ -401,7 +499,7 @@ function bindInput() {
        иначе набор имени открыл бы служебную панель и набрал бы кодовое слово */
     var tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-    if (cheatFeed(e)) { cheatShow(!chOpen); return; }
+    if (cheatFeed(e)) { cheatPress(); return; }
     if (e.key === 'Escape') {
       /* Esc сначала закрывает панель помощи/рекордов, и только потом игру */
       if (uiOpenId()) closeUi();

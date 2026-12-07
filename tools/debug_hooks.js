@@ -742,6 +742,27 @@
     lbBest: function (done) { return lbMineBest(done); },
     lbRender: function () { lbRender(); },
     lbState: function () { return LB; },
+    /* ---------- чит-флаг из Supabase (таблица settings) ----------
+       cheatKeys прогоняет настоящую комбинацию через window (обработчик js5),
+       a не зовёт cheatShow напрямую: проверяется именно путь «набор → решение
+       по текущему флагу → панель». */
+    cf: function () { return { cfg: cfCfg(), db: cfConfigured(), val: CF.val, err: CF.err, busy: CF.busy }; },
+    cfLoad: function (force, done) { return cfLoad(!!force, done); },
+    cfParse: function (v) { return cfParse(v); },
+    cheatAllowed: function (v) { return cheatAllowed(v); },
+    cheat: function () {
+      var p = $('cheat');
+      return { right: cheatEnabled(), open: !!(p && !p.classList.contains('hidden')),
+               flag: CF.val, err: CF.err || '', state: ($('cheatState') ? $('cheatState').textContent : '') };
+    },
+    cheatKeys: function () {
+      for (var i = 0; i < CH_SEQ.length; i++) {
+        var code = CH_SEQ[i];
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: code, key: code.slice(3).toLowerCase(), bubbles: true }));
+      }
+    },
+    cheatFeed: function (code) { return cheatFeed({ code: code }); },
+    cheatBuf: function () { return chBuf.slice(); },
     /* оповещение о рекорде: оно копится («игрок побил свой рекорд») и
        выходит ОДИН тост, когда палец замолчал (или на паузе/рестарте) */
     rec: function () { return { pending: !!S.recordPending, prev: S.recordPrev || 0,

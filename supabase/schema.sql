@@ -139,6 +139,47 @@ begin
 end;
 $$;
 
+-- ---------------------------------------------------------------------------
+--  settings — служебные флаги, которые надо переключать БЕЗ пересборки страницы.
+--
+--  Зачем это здесь, а не в переменных GitHub: страница статическая, и переменная
+--  Actions до неё не доезжает — её читает только раннер в момент сборки. Флаг,
+--  который игра обязана видеть в момент нажатия клавиш, может лежать только в
+--  хранилище, доступном браузеру. Supabase уже подключён (адрес и anon-ключ
+--  зашиты в страницу), поэтому флагом служит одна строка этой же базы:
+--  переключение = один клик в Supabase Studio (или `update … set value = true`).
+--
+--  `cheat_enabled` — чит-панель на cheat.html. Игра читает её В МОМЕНТ набора
+--  c-h-e-a-t (cheatPress в src/js/js5_loop.js), поэтому смена строки видна на
+--  уже открытой странице, без перезагрузки и без нового релиза.
+--
+--  Анониму доступен ТОЛЬКО select: флаг не секрет (он ничего не даёт сам по
+--  себе — право на панель зашито в страницу), но переключить его из браузера
+--  нельзя. Меняет флаг тот, у кого есть доступ в Studio: service_role обходит RLS.
+-- ---------------------------------------------------------------------------
+create table if not exists public.settings (
+  id         text        primary key,           -- 'cheat_enabled'
+  value      boolean     not null,
+  note       text,                              для чего флаг (в таблице их несколько)
+  updated_at timestamptz not null default now()
+);
+
+alter table public.settings enable row level security;
+
+drop policy if exists "settings read" on public.settings;
+create policy "settings read" on public.settings
+  for select to anon, authenticated using (true);
+-- Политик insert/update/delete намеренно нет — как и у scores.
+
+-- Строка заводится выключенной и НЕ перезаписывается при повторном запуске
+-- схемы: иначе перезаливка схемы тайком включала бы чит.
+insert into public.settings (id, value, note) values
+  ('cheat_enabled', false, 'чит-панель на cheat.html; читается при каждом наборе c-h-e-a-t')
+on conflict (id) do nothing;
+
+grant select on public.settings to anon, authenticated;
+revoke insert, update, delete on public.settings from anon, authenticated;
+
 grant execute on function public.scores_top(integer)    to anon, authenticated;
 grant execute on function public.scores_best(text)     to anon, authenticated;
 grant execute on function public.scores_submit(text, bigint, integer) to anon, authenticated;

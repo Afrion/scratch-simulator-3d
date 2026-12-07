@@ -11,10 +11,13 @@ name: Release
 #   SUPABASE_URL       — https://<проект>.supabase.co
 #   SUPABASE_ANON_KEY  — публичный anon key (он и так в коде страницы)
 #
-# Переменная (Settings → Secrets and variables → Actions → Variables):
-#   CHEAT_ENABLED      — true добавляет на Pages отдельную страницу cheat.html
-#                        с включённой чит-панелью; index.html остаётся чистым.
-#                        В env раннера переменные попадают ТОЛЬКО через env: шага.
+# Про чит-панель (переменная GitHub НЕ нужна):
+#   На Pages всегда лежит ДВА файла: index.html — игра без чита, и cheat.html —
+#   та же игра, но ей разрешено показать служебную панель. Которая из них её
+#   покажет, решает строка `cheat_enabled` в таблице `settings` вашего Supabase
+#   (см. supabase/schema.sql и docs/agents/meta-ui.md): игра читает её в момент
+#   набора c-h-e-a-t. Переключили строку — панель открылась/закрылась, ничего
+#   пересобирать и публиковать не надо.
 
 on:
   push:
@@ -98,29 +101,29 @@ jobs:
           echo "debug hooks: off, cheatPanel: off"
 
       # Чит-страница для отладки в боевом окружении: ОТДЕЛЬНЫЙ файл cheat.html,
-      # его включает repository-переменная Settings → Secrets and variables →
-      # Actions → Variables → CHEAT_ENABLED=true. Переменная GitHub САМА переменной
-      # окружения раннера не становится — её обязан пробросить env: шага (именно
-      # поэтому чит раньше «не работал»). Значение читается тем же разбором, что и
-      # локально: true/1/yes/on включают панель, false/0/no/off — выключают.
+      # публикуется ВСЕГДА — настраивать переменные GitHub для этого не надо.
+      # Право на панель зашито в сам файл (CHEAT_ENABLED=true в env шага: это
+      # переменная раннера, её ставит workflow, а не настройки репозитория).
+      # А вот ПОКАЖЕТ ли панель набор c-h-e-a-t — решает строка cheat_enabled в
+      # таблице settings вашего Supabase: игра читает её в момент нажатия
+      # (разбор — src/js/js5_loop.js, схема — supabase/schema.sql). Переключили
+      # строку в Studio → панель открылась на уже опубликованной странице.
       # index.html остаётся чистым: гард выше проверяет именно его, а ссылка на
       # cheat.html нигде не публикуется.
-      - name: Чит-страница cheat.html (по переменной CHEAT_ENABLED)
+      - name: Чит-страница cheat.html (включается флагом cheat_enabled в Supabase)
         env:
-          # vars —repository Variables; secrets.CHEAT_ENABLED — на случай, если
-          # значение положили в Secrets: тогда оно тоже доедет до сборки
-          CHEAT_ENABLED: ${{ vars.CHEAT_ENABLED || secrets.CHEAT_ENABLED }}
+          CHEAT_ENABLED: 'true'
           S3D_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           S3D_SUPABASE_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           node tools/build.js --out=cheat.html
-          if grep -q '"cheatPanel":true' dist/cheat.html; then
-            echo "cheat page: ON → https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/cheat.html"
-          else
-            # CHEAT_ENABLED не задана или false — чит-страницу не публикуем
-            rm -f dist/cheat.html
-            echo "cheat page: off (CHEAT_ENABLED='${CHEAT_ENABLED}' — в Variables ожидается true)"
+          if ! grep -q '"cheatPanel":true' dist/cheat.html; then
+            echo "в cheat.html не зашито cheatPanel=true — на Pages панели не будет"; exit 1
           fi
+          if grep -q '"cheatPanel":true' dist/index.html; then
+            echo "сборка cheat.html испортила боевой dist/index.html"; exit 1
+          fi
+          echo "cheat page: ON, открывается по cheat_enabled → https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/cheat.html"
 
       - name: Публикация в gh-pages
         run: |

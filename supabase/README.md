@@ -110,3 +110,19 @@ curl -s -X POST "$URL/rest/v1/rpc/scores_best" \
 - Для «сегодняшней» доски — индекс по `updated_at` и RPC с фильтром по суткам.
 - Анти-флуд по IP на уровне политики Supabase (в схеме сознательно не сделано:
   каждая запись обязана быть лучше прежней, поэтому поток записей ограничен сам).
+
+## Переключатель чит-панели: таблица `settings`
+
+Одна строка `cheat_enabled` решает, показывать ли служебную панель на `cheat.html`
+(в `index.html` панели нет ни при каком флаге). Значение читается игрой в момент набора
+`c-h-e-a-t`, поэтому переключение действует сразу, без пересборки и релиза.
+
+Включить: Supabase Studio → Table Editor → `settings` → `value = true`, либо SQL:
+
+```sql
+update public.settings set value = true, updated_at = now() where id = 'cheat_enabled';
+```
+
+Выключить — `value = false`. Строку создаёт `supabase/schema.sql` (`insert … on conflict
+do nothing`); если таблицы в базе ещё нет, перезалите файл в SQL Editor. Из браузера
+флаг не переключается: у роли `anon` на `settings` только `select`.

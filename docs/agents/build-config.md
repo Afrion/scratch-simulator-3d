@@ -139,3 +139,11 @@ repository-переменной **Settings → Secrets and variables → Actions
   падает, если эта строка пропала.
 - Все id интерфейса объявлены в `src/shell_head.html`; правка HUD = правка
   `src/shell_head.html`, `src/hud.css` **и** `js5_loop.js`/`js6_meta.js` одновременно.
+
+## Ключи `runtime.debug` для флага чита
+
+`cheatTable` (по умолчанию `settings`), `cheatFlagId` (`cheat_enabled`) и
+`cheatSyncMs` (`2000`) — адрес строки флага в Supabase и срок короткого кэша для
+непринудительных чтений. Набор `c-h-e-a-t` читает флаг с `force=true`, то есть кэш его
+не касается. Право страницы по-прежнему даёт `cheatPanel` (`--debug`,
+`CHEAT_ENABLED=true`, `--out=cheat.html`).

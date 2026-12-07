@@ -27,8 +27,12 @@
   считаются от `runtime`. Приватных ключей Supabase в исходниках нет. Чит-панель —
   переменной окружения `CHEAT_ENABLED=true|false` — она перебивает и конфиг, и `--debug`
   (разбор `tools/cheat-env.js`, отдача без пересборки — `tools/serve.js`). На Pages
-  `index.html` всегда без чита; панель публикуется отдельной страницей `cheat.html`
-  при repository-переменной Variables `CHEAT_ENABLED=true` (`--out=cheat.html`).
+  `index.html` всегда без чита; страница `cheat.html` с зашитым правом на панель
+  публикуется всегда (`--out=cheat.html`). А показывает ли она панель при наборе
+  `c-h-e-a-t` — решает строка `cheat_enabled` таблицы `settings` в Supabase: игра читает
+  её при каждом наборе (`runtime.debug.cheatTable`/`cheatFlagId`/`cheatSyncMs`), значит
+  флаг переключается без пересборки и без релиза. Флаг умеет только ЗАПРЕТИТЬ панель:
+  право страницы даёт зашитый `cheatPanel`.
 - **Геометрия доли:** `buildSac()` сохраняет атрибуты `aGold`, `aPaint`/`aPaintM`,
   `aGem`/`aGemId` — на них держатся золото, маракасы и огранка. Волосы под денимом, камнем
   и бумагой этикеток прячутся в двух местах сразу: гейт `updateHair` + 4-й аргумент `applyHairFx` из
