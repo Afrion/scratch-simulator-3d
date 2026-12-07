@@ -160,7 +160,7 @@ $$;
 create table if not exists public.settings (
   id         text        primary key,           -- 'cheat_enabled'
   value      boolean     not null,
-  note       text,                              для чего флаг (в таблице их несколько)
+  note       text,                              -- для чего флаг (в таблице их несколько)
   updated_at timestamptz not null default now()
 );
 
