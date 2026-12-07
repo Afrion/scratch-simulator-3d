@@ -69,10 +69,13 @@
       if (d.skin) d.skin();
     } else if (mode === 'chn') {
       /* «Китаец»: доли сильно сжались к своим центрам, сверху соломенная
-         конусная шляпа (она своего размера — не уменьшается вместе с ними) */
+         конусная шляпа (она своего размера — не уменьшается вместе с ними),
+         а вся щетина седая. Цвет волос в headless красим явно: цикл animate
+         почти не крутится, а applyHairView — тот же вызов, что в игре. */
       g.eventName = 'chn'; g.eventMult = 50; g.eventEnd = g.playTime + 60;
-      g.coneHat = 1; g.chnShrink = 1;
+      g.coneHat = 1; g.chnShrink = 1; g.chnGray = 1;
       if (d.coneFx) d.coneFx(1, 0.3);
+      if (d.hairUpd) d.hairUpd();
     } else if (mode === 'quake') {
       g.eventName = 'quake'; g.eventMult = 10; g.eventEnd = g.playTime + 60;
       g.quake = 1;
@@ -196,6 +199,8 @@
         ' neg=' + (g.negSkin || 0).toFixed(2) + '/' + (g.negGrow || 0).toFixed(2) +
         ' bandVis=' + (d.bandObj && d.bandObj() ? (d.bandObj().visible ? 1 : 0) : -1) +
         ' chn=' + (g.coneHat || 0).toFixed(2) + '/' + (g.chnShrink || 0).toFixed(2) +
+        ' chnGray=' + (g.chnGray || 0).toFixed(2) +
+        ' hairTone=' + (d.hairTone ? [d.hairTone()[0].toFixed(2), d.hairTone()[3].toFixed(2)].join('/') : '-') +
         ' coneVis=' + (d.coneObj && d.coneObj() ? (d.coneObj().visible ? 1 : 0) : -1) +
         ' errs=' + (errs.length ? errs.join(' | ').slice(0, 420) : 'none');
       document.title = msg;

@@ -681,6 +681,19 @@
     paintGeo: function () { return sacGeo.attributes.aPaint ? [sacGeo.attributes.aPaint.count, sacGeo.attributes.aPaintM.count] : null; },
     denimTex: function () { return DENIM_MAP; },
     hairVis: function () { var v = 0; for (var i = 0; i < hairMeshes.length; i++) if (hairMeshes[i].mesh.visible) v++; return v; },
+    /* перекрасить щетину СЕЙЧАС: в игре это делает цикл animate (applyHairView),
+       а инжекту нужен результат сразу после смены события */
+    hairUpd: function () { applyHairView(); },
+    /* средний ТОН щетины (материалы всех мешей) и его база: по этим числам
+       прогон видит седину «Китайца» и возвращение тона после события */
+    hairTone: function () { var k = hairMeshes.length;
+      if (!k) return [0, 0, 0, 0, 0, 0];
+      var r = 0, g2 = 0, b = 0, br = 0, bg = 0, bb = 0;
+      for (var i = 0; i < k; i++) {
+        var c = hairMeshes[i].mesh.material.color, bs = hairMeshes[i].base;
+        r += c.r; g2 += c.g; b += c.b; br += bs.r; bg += bs.g; bb += bs.b;
+      }
+      return [r / k, g2 / k, b / k, br / k, bg / k, bb / k]; },
     skinFx: function () { return [SKIN_FX.cold, SKIN_FX.denim]; },
     mats: function () { var m = sacMesh.material; return [m.roughness, m.bumpScale, m.map === DENIM_MAP ? 1 : 0]; },
     evInfo: EVENT_INFO, evKind: function (r) { return pickEvent(r); },

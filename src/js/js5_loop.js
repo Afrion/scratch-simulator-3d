@@ -198,9 +198,9 @@ function restartGame() {
   S.denim = 0; S.sombrero = 0; S.salsa = 0; S.maraca = 0;
   S.gem = 0; S.gemFlare = 0; S.flareT = 0; S.flareHit = 0; S.iceBurn = 0;
   /* костюм и форма новых событий: ушанка/бутылки, бандана/тёмная кожа/рост,
-     конусная шляпа/сдувание. Не снятые предметы пережили бы рестарт. */
+     конусная шляпа/сдувание/седина щетины. Не снятые предметы пережили бы рестарт. */
   S.ushanka = 0; S.vodka = 0; S.bandana = 0; S.negSkin = 0; S.negGrow = 0;
-  S.coneHat = 0; S.chnShrink = 0;
+  S.coneHat = 0; S.chnShrink = 0; S.chnGray = 0;
   S.tapHistory.length = 0; S.tapCool = 0;
   S.idleTime = 0; S.sleeping = false; S.keyBuf = '';
   S.overheat = 0; S.overheated = false;
@@ -212,7 +212,7 @@ function restartGame() {
   setUshankaLook(0, 0); setBandanaLook(0, 0); setConeLook(0, 0);
   setVodkaLook(0); setBalalaikaLook(0, 0);
   voiceStopAll();          // длинная дорожка события не должна пережить рестарт
-  applyHairFx(0, 0, -1, 0);
+  applyHairView();         // и крашеная щетина (изморозь, деним, седина)
   group.rotation.z = 0;
   if (elOver) { elOver._v = -1; elOver.style.opacity = '0'; }
   if (elZzz) elZzz.innerHTML = '';
@@ -541,6 +541,18 @@ var errorCount = 0;
 var coldShown = 0;                 // последнее применённое значение холода
 var zzzAcc = 0;                    // таймер «Zzz» спящей мошонки
 
+/* Волосы красятся от всех состояний сразу (холод и седина «Китайца» — цвет
+   материала, деним/камень/бумага — четвёртым аргументом-гейтом, золото — по
+   экземплярам); функцию квантует перекрас сама. Одна функция, потому что её
+   же зовёт и инжект через хук hairUpd, а не копия вызова из animate. */
+function applyHairView() {
+  applyHairFx(S.cold, S.goldAmount, S.goldIndex,
+              /* под этикетками «Русского» волос тоже не остаётся: пояс
+                 сидит впритык к коже, и щетина торчала бы из-под бумаги */
+              clamp(S.denim + S.gem + S.vodka, 0, 1),
+              S.chnGray);
+}
+
 function animate() {
   requestAnimationFrame(animate);
   var dt = Math.min(0.05, clock.getDelta());
@@ -591,12 +603,7 @@ function animate() {
 
     // золотой слой: включается/выключается вместе с событием
     setGoldLook(S.goldAmount, S.goldIndex);
-    /* волосы красятся от обоих состояний сразу (холод — цвет материала,
-       золото — по экземплярам); функция квантует перекрас сама */
-    applyHairFx(S.cold, S.goldAmount, S.goldIndex,
-                /* под этикетками «Русского» волос тоже не остаётся: пояс
-                   сидит впритык к коже, и щетина торчала бы из-под бумаги */
-                clamp(S.denim + S.gem + S.vodka, 0, 1));
+    applyHairView();
     /* джинса «Игоря»: своя карта и bump; материал обновляет одна функция,
        поэтому порядок вызова с setColdFx не важен */
     if (Math.abs(SKIN_FX.denim - S.denim) > 0.004) setDenimFx(S.denim);

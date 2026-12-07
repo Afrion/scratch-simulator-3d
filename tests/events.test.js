@@ -17,7 +17,7 @@ function reset() {
   s.S.lastScratchT = -10;
   /* костюм и форма новых событий: без сброса «надетое» пережило бы тест */
   s.S.ushanka = 0; s.S.vodka = 0; s.S.bandana = 0; s.S.negSkin = 0; s.S.negGrow = 0;
-  s.S.coneHat = 0; s.S.chnShrink = 0;
+  s.S.coneHat = 0; s.S.chnShrink = 0; s.S.chnGray = 0;
   G.env.doc.getElementById('toasts').children.length = 0;
   G.env.doc.getElementById('eventBanner').innerHTML = '';
   G.env.doc.getElementById('eventBanner').className = 'hud';
@@ -149,8 +149,8 @@ test('startEvent: побочные эффекты по виду события �
 /* Поля костюма и формы ОБЯЗАНЫ доезжать ровно до 0: на нулях держатся
    видимость предметов (visible), гейт волос и «нет события — нет формы». */
 const FIELDS = { rus: ['vodka', 'ushanka'], neg: ['bandana', 'negSkin', 'negGrow'],
-                 chn: ['coneHat', 'chnShrink'] };
-const NEW_FIELDS = ['vodka', 'ushanka', 'bandana', 'negSkin', 'negGrow', 'coneHat', 'chnShrink'];
+                 chn: ['coneHat', 'chnShrink', 'chnGray'] };
+const NEW_FIELDS = ['vodka', 'ushanka', 'bandana', 'negSkin', 'negGrow', 'coneHat', 'chnShrink', 'chnGray'];
 
 test('updateEvents: костюм доезжает до 1 во время события и строго до 0 после', () => {
   Object.keys(FIELDS).forEach(kind => {

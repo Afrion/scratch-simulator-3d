@@ -283,21 +283,30 @@ var GOLD_HAIR = new THREE.Color(0.92, 0.70, 0.30);
    волос вообще скрываются. Торчать наружу сквозь ткань они не имеют
    права: это сор поверх джинсов, а не щетина под тканью. */
 var DENIM_HAIR = new THREE.Color(0x3d5c8c);
+/* Седина «Китайца»: у всех волосов ОДИН цвет — седеет вся щетина сразу,
+    поэтому тон живёт в материале мешка, а не по экземплярам. В цели
+    сидит 14 % собственной базы мешка: 12 мешей иначе сливаются в одну
+    плоскую серую лужу и пропадает разница тонкого и толстого волоса. */
+var SEDE_HAIR = new THREE.Color(0xb7bdc4);
 var _hairCol = new THREE.Color();
+var _sedCol = new THREE.Color();
 var hairFxStep = -1, hairTinted = false, hairHidden = false;
 
-function applyHairFx(cold, goldAmt, gi, denim) {
+function applyHairFx(cold, goldAmt, gi, denim, gray) {
   if (!hairMeshes || !hairData) return;
-  var dn = denim || 0;
-  var step = (Math.round(cold * 14) * 256 + Math.round(dn * 14) * 16 +
-              Math.round(goldAmt * 14)) * 2 + (gi === 1 ? 1 : 0);
+  var dn = denim || 0, gy = gray || 0;
+  var step = (Math.round(cold * 14) * 4096 + Math.round(dn * 14) * 256 +
+              Math.round(gy * 14) * 16 + Math.round(goldAmt * 14)) * 2 + (gi === 1 ? 1 : 0);
   if (step === hairFxStep) return;
   hairFxStep = step;
 
   var k;
   for (k = 0; k < hairMeshes.length; k++) {
     var hm0 = hairMeshes[k];
-    if (hm0.base) hm0.mesh.material.color.copy(hm0.base).lerp(FROST_HAIR, 0.52 * cold).lerp(DENIM_HAIR, 0.78 * dn);
+    if (!hm0.base) continue;
+    _sedCol.copy(SEDE_HAIR).lerp(hm0.base, 0.14);
+    hm0.mesh.material.color.copy(hm0.base).lerp(FROST_HAIR, 0.52 * cold)
+      .lerp(DENIM_HAIR, 0.78 * dn).lerp(_sedCol, gy);
   }
   var useGold = goldAmt > 0.015 && (gi === 0 || gi === 1);
   if (!useGold && !hairTinted) return;    // золотой перекрас и не включался

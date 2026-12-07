@@ -128,7 +128,7 @@ jobs:
         run: node tools/check.js dist/debug.html jewel_inject.js --budget=30000 --expect="ok=13/13"
 
       - name: Checks — события, шансы, достижения
-        run: node tools/check.js dist/debug.html events_inject.js --budget=120000 --expect="ok=216/216 bad=none"
+        run: node tools/check.js dist/debug.html events_inject.js --budget=120000 --expect="ok=221/221 bad=none"
 
       - name: Checks — весь интерактив
         # budget — виртуальное время, timeout — сколько раннер реально ждёт

@@ -641,6 +641,14 @@
       var co = d.coneObj();
       ok(co && co.visible, 'chn_cone', co ? (co.visible ? 1 : 0) : 'null');
       ok(d.kids(co) >= 3, 'cone_parts', d.kids(co));        // конус, кант полей, макушка
+      /* щетина под «Китайцем» СЕДЕЕТ: средний тон 12 материалов вырастает
+         с тёмной базы до светлого серого (перекрас — тот же, что в animate) */
+      d.hairUpd();
+      var hch = d.hairTone();
+      ok(hch[0] > 0.45 && hch[1] > 0.45 && hch[2] > 0.45, 'chn_gray',
+         hch[0].toFixed(3) + '/' + hch[1].toFixed(3) + '/' + hch[2].toFixed(3));
+      ok(hch[0] > hch[3] * 3, 'chn_gray_vs_base',
+         hch[0].toFixed(3) + ' vs base ' + hch[3].toFixed(3));
       var b1c = d.bb();
       ok(b1c[0] < b0c[0] * 0.75 && b1c[2] < b0c[2] * 0.75, 'chn_shrink',
          b0c.join('/') + ' -> ' + b1c.join('/'));
@@ -651,6 +659,12 @@
       var b2c = d.bb();
       ok(Math.abs(b2c[0] - b0c[0]) < 0.02 && Math.abs(b2c[2] - b0c[2]) < 0.02, 'chn_shape_back',
          b0c[0].toFixed(3) + '/' + b2c[0].toFixed(3));
+      /* седина обязана сойти вместе с событием: тон возвращается на базу */
+      d.hairUpd();
+      var hcb = d.hairTone();
+      ok(g.chnGray === 0, 'chn_gray_off', g.chnGray);
+      ok(Math.abs(hcb[0] - hcb[3]) < 0.005 && Math.abs(hcb[2] - hcb[5]) < 0.005, 'chn_gray_back',
+         hcb[0].toFixed(3) + '/' + hcb[3].toFixed(3));
 
       /* ---- 6. ледяной ветер СНИМАЕТ очки ---- */
       d.evEnd(); fireEvent(T.ice);
@@ -860,20 +874,24 @@
       g.keyBuf = 'chesat'; g.negFlash = 1; g.shake = 0.1;
       g.gem = 1; g.gemFlare = 1; g.flareHit = 1; g.flareT = 3; g.iceBurn = 5;
       g.ushanka = 1; g.vodka = 1; g.bandana = 1; g.negSkin = 1; g.negGrow = 1;
-      g.coneHat = 1; g.chnShrink = 1;
+      g.coneHat = 1; g.chnShrink = 1; g.chnGray = 1;
       d.restart();
       ok(g.denim === 0 && g.sombrero === 0 && g.salsa === 0 && !g.overheated &&
          g.sideLean === 0 && g.eventsSurvived === 0 && g.goldScore === 0 &&
          g.x5time === 0 && g.keyBuf === '' && g.negFlash === 0 && g.shake === 0 &&
          g.gem === 0 && g.gemFlare === 0 && g.flareHit === 0 && g.iceBurn === 0 &&
           g.ushanka === 0 && g.vodka === 0 && g.bandana === 0 && g.negSkin === 0 &&
-          g.negGrow === 0 && g.coneHat === 0 && g.chnShrink === 0,
+          g.negGrow === 0 && g.coneHat === 0 && g.chnShrink === 0 && g.chnGray === 0,
          'restart_clean',
          [g.denim, g.sombrero, g.salsa, g.overheated, g.sideLean, g.eventsSurvived,
           g.goldScore, g.x5time, g.gem, g.gemFlare, g.iceBurn,
            g.ushanka, g.vodka, g.bandana, g.negSkin, g.negGrow,
-           g.coneHat, g.chnShrink].join('/'));
+           g.coneHat, g.chnShrink, g.chnGray].join('/'));
       ok($('zzz').children.length === 0 && $('confetti').children.length === 0, 'dom_clean');
+      /* рестарт смывает и седину: тон щетины обязан вернуться на базу */
+      var hres = d.hairTone();
+      ok(Math.abs(hres[0] - hres[3]) < 0.005 && Math.abs(hres[2] - hres[5]) < 0.005,
+         'restart_hair_back', hres[0].toFixed(3) + '/' + hres[3].toFixed(3));
       ok(d.mats()[2] === 0 && !d.sombrObj().visible, 'restart_material',
         JSON.stringify(d.mats()));
       ok(!d.gemObj().visible && d.gemU.uFlare.value === 0, 'restart_gem_off',

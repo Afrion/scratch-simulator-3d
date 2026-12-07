@@ -26,7 +26,11 @@ js1..js6 напрямую. `window.__GS = S` — живое состояние �
 
 `hairs` (число), `hairData`, `hairMeshes`, `hairms` (`window.__HAIRMS` или −1),
 `hairVis()` — сколько из 12 мешей волос видимо, `updateHair(t)`,
-`fxHair(cold, goldAmt, goldIndex, cover)` — то, что вызывает `animate`,
+`fxHair(cold, goldAmt, goldIndex, cover, gray)` — прямой вызов `applyHairFx`,
+`hairUpd()` — то же, что делает `animate` (`applyHairView`: холод, золото,
+деним/камень/бумага и седина `S.chnGray` разом),
+`hairTone()` → `[r,g,b, baseR,baseG,baseB]` — средний тон материалов щетины и
+ её база (по нему прогон видит седину «Китайца» и возврат тона),
 `slotOf` (`_slotOf` или null).
 
 ## Физика
